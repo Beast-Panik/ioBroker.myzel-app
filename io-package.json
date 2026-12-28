@@ -1,8 +1,12 @@
 {
     "common": {
         "name": "myzel-app",
-        "version": "0.9.0",
+        "version": "0.9.1",
         "news": {
+            "0.9.1": {
+                "en": "New icon: a house with a wireless symbol, the same as in the app.",
+                "de": "Neues Symbol: ein Haus mit Funkzeichen, wie in der App."
+            },
             "0.9.0": {
                 "en": "Myzel Home for TV: pairing in the home network with a code, profile and appearance for each TV in the device manager, four themes, dark, light or following daylight. Plus everything from the preview versions, among them zones, media cards, weather and the new start page. Protocol 12; phones stay paired.",
                 "de": "Myzel Home für den Fernseher: koppeln im Heimnetz mit einem Code, Profil und Darstellung je Fernseher im Gerätemanager, vier Themes, dunkel, hell oder nach dem Tageslicht. Dazu alles aus den Vorabversionen, unter anderem Zonen, Medienkarten, Wetter und die neue Startseite. Protokoll 12; Handys bleiben gekoppelt."

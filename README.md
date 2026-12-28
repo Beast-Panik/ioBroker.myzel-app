@@ -121,6 +121,10 @@ Test-ioBroker: siehe `dev/docker-compose.yml` im Hauptrepository.
 
 ## Changelog
 
+### 0.9.1
+
+Neues Symbol: ein Haus mit Funkzeichen, wie in der App.
+
 ### 0.9.0
 
 Myzel Home für den Fernseher: koppeln im Heimnetz mit einem Code, Profil und Darstellung je Fernseher im Gerätemanager, vier Themes, dunkel, hell oder nach dem Tageslicht. Dazu alles aus den Vorabversionen, unter anderem Zonen, Medienkarten, Wetter und die neue Startseite. Protokoll 12; Handys bleiben gekoppelt.
