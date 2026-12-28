@@ -37,6 +37,23 @@ Vorschläge (0.6.0): Der Knopf „Vorschläge“ im Reiter Karten zeigt, wie vie
 
 Fernzugang (0.8.0): Unterwegs erreicht die App den Adapter über einen eigenen Vermittler (vermittler/, KONZEPT-FERNZUGANG.md). Der Adapter wählt sich selbst beim Vermittler ein, zu Hause öffnet sich kein Port. TLS geht wie im Heimnetz von der App bis in den Adapter; der Vermittler reicht nur verschlüsselte Bytes weiter und kann sich weder als App noch als Adapter ausgeben. Der Reiter „Fernzugang“ nimmt die Adresse des Vermittlers, zeigt den Stand der Verbindung und die Zeile für die `.env` des Vermittlers, gibt den Fernzugang je App frei (Vorgabe aus) und erzeugt nach einer Rückfrage einen neuen Schlüssel; danach braucht der Vermittler die neue Zeile. Adresse und Geheimnis liegen im Objekt `fernzugang`, das Geheimnis verschlüsselt. Freigegebene Apps ab Protokoll 6 bekommen Adresse und Schlüssel beim Verbinden im Heimnetz; Ausschalten trennt eine Sitzung über den Vermittler sofort (4010). Über den Vermittler steht `apps.<id>.weg` auf `fern`, im Heimnetz auf `lokal`, ohne Verbindung leer; die Karte der App im Reiter Apps zeigt das als „Heimnetz“, „Vermittler“ oder „Getrennt“ (0.8.1); `anwesend` setzt weiter nur das Heimnetz, gekoppelt wird nur dort. `info.fernzugang` zeigt, ob die Verbindung zum Vermittler steht. Lebenszeichen über den Vermittler alle 10 Minuten, Schluss nach 25 Minuten ohne Antwort. Zum Schutz des Heimanschlusses wächst der Abstand zwischen Versuchen und beginnt erst nach einer Minute stabiler Verbindung wieder bei 1 s; höchstens 30 Sitzungen je 10 Minuten. Braucht Myzel Home ab 0.7.0; ältere Apps verbinden sich weiter nur im Heimnetz.
 
+Zonen (in Arbeit, Z1 aus KONZEPT-ZONEN.md, Abschnitt 16): Der Reiter „Zonen“ legt Orte an, je mit Name, fester ID für Skripte, Mittelpunkt als „Breite, Länge“ und Radius von 100 bis 10 000 m, höchstens 20, als Objekte `zonen.<id>`. Im Dialog „Handydaten“ des Reiters Apps gibt es zwei neue Datenarten, „Zonen“ mit der Wahl der Zonen je App und „Standort“, beide aus als Vorgabe. Apps ab Protokoll 7 bekommen nur ihre Zonen und melden Betreten und Verlassen nach `apps.<id>.zonen.<zone>` und `zonen.letzte`, ob sie Zonen erkennen können nach `zonen.aktiv` und `zonen.grund`, den Standort nach `standort.*`. Höchstens 60 Zonenmeldungen je Stunde und ein Standort je Minute; Koordinaten nie im Log. Umbenennen gilt sofort für die Datenpunkte; eine gelöschte oder entzogene Zone verliert ihren Datenpunkt bei allen Apps, ausgeschaltet bleibt er. Die App kann das noch nicht.
+
+Blockly (0.9.0): Der Skript-Adapter zeigt in Blockly eine eigene Gruppe „Myzel App“ mit acht Blöcken. Alle Werte kommen aus den Datenpunkten unter `apps.<id>`; welche es gibt, hängt davon ab, was für die App unter „Handydaten“ eingeschaltet ist.
+
+| Block | Wozu |
+|---|---|
+| Hinweis senden an | Benachrichtigung mit Text, Titel und Wichtigkeit an eine oder alle Apps |
+| wenn App … | Auslöser: Anwesenheit, Verbindung, Akku, Laden, Anruf, Standort, Erkennung der Zonen, Hinweis angezeigt oder abgelaufen |
+| wenn App … Zone … | Auslöser beim Betreten oder Verlassen, für eine oder jede Zone |
+| wenn App … Benachrichtigung … | Auslöser für Meldungen anderer Apps auf dem Handy, nach Name oder Paket gefiltert |
+| Auslöser: | im Auslöser: App, Zone, Titel, Text, Zeit und neuer Wert |
+| Wert … von | aktueller Wert einer App, leer (`null`), wenn es ihn nicht gibt |
+| App … ist … | wahr, wenn eine App zu Hause, verbunden, am Laden oder im Gespräch ist |
+| App … ist in Zone … | wahr, solange das Handy in der Zone ist |
+
+Die Namen in den Listen kommen aus `info.uebersicht`, das der Adapter bei jeder Änderung neu schreibt (Namen und IDs, keine Orte). Im Skript stehen immer die IDs, Umbenennen ändert also nichts. Die Blöcke lesen Werte direkt und brauchen im Skript-Adapter die Vorgabe, dass er alle Zustände abonniert. Nach einem Update den Skript-Editor im Browser neu laden.
+
 ## Entwickeln
 
 ```
@@ -65,7 +82,9 @@ npm run simulator -- verbinden --adresse 127.0.0.1:18095    # Test-ioBroker in D
 ```
 
 Danach Befehle je Zeile, etwa `abo 0_userdata.0.lampe`, `setze 0_userdata.0.lampe true`, `akku 80 laedt`,
-`anruf klingelt eingehend +49301234 "Anna B"`, `angezeigt <id>`, `roh {"t":"x"}`, `ende`; `hilfe` zeigt alle.
+`anruf klingelt eingehend +49301234 "Anna B"`, ab Protokoll 7 `zone zuhause rein`, `zonenstand an zuhause`,
+`zonenstand aus hintergrund`, `standort 50.9413 6.9583 12`, dazu `angezeigt <id>`, `roh {"t":"x"}`, `ende`; `hilfe`
+zeigt alle.
 Die Kopplung samt Zugang liegt in `app-simulator.local.json`, nur für den Eigentümer lesbar und von git ignoriert.
 Der Simulator prüft den Fingerabdruck im TLS-Handshake, jede Nachricht des Adapters und jede eigene am Schema.
 
@@ -101,6 +120,66 @@ docker exec -u iobroker myzel-iobroker-dev-iobroker-1 iobroker start myzel-app.0
 Test-ioBroker: siehe `dev/docker-compose.yml` im Hauptrepository.
 
 ## Changelog
+
+### 0.9.0
+
+Myzel Home für den Fernseher: koppeln im Heimnetz mit einem Code, Profil und Darstellung je Fernseher im Gerätemanager, vier Themes, dunkel, hell oder nach dem Tageslicht. Dazu alles aus den Vorabversionen, unter anderem Zonen, Medienkarten, Wetter und die neue Startseite. Protokoll 12; Handys bleiben gekoppelt.
+
+### 0.9.0-alpha.11
+
+Vorabversion. Myzel Home für den Fernseher: Fernseher koppeln sich im Heimnetz mit einem Code, ohne Adresse einzugeben, und erscheinen als eigene Geräte im Gerätemanager. Dort wählst du je Fernseher das Profil und die Darstellung, vier Themes, dunkel, hell oder nach dem Tageslicht. Protokoll 12; Handys und ältere Apps merken davon nichts.
+
+### 0.9.0-alpha.10
+
+Vorabversion. Neuer Kartentyp „Medien“: Die App zeigt im Raum, was gerade läuft, mit Bild, Titel und Fortschritt, und steuert Abspielen, Pause, Vor, Zurück, Spulen und Lautstärke. Geräte aus den Adaptern Emby und Alexa kommen fertig ausgefüllt unter „Vorschläge“. Die Bilder holt der Adapter und gibt sie weiter, so sind sie auch unterwegs zu sehen. Protokoll 11, braucht Myzel Home 0.7.14; ältere Apps bekommen diese Karten nicht.
+
+### 0.9.0-alpha.9
+
+Vorabversion. Im Reiter „Karten“ findet die Suche Datenpunkte von Fühlern jetzt auch nach Karte und Raum. Beim Ist einer Heizung stehen die vorhandenen Temperaturfühler zuerst, damit ein Raumfühler den am Thermostat ersetzen kann.
+
+### 0.9.0-alpha.8
+
+Vorabversion. Bestätigt eine Gruppe aus Zigbee2MQTT Schalten, Helligkeit oder Farbe nicht, weil der Funkstick beschäftigt ist, sendet der Adapter den letzten Wert jetzt nach, bis die Gruppe bestätigt, höchstens fünfmal.
+
+### 0.9.0-alpha.7
+
+Vorabversion. Die App zeigt im Kopf der Startseite das aktuelle Wetter, wenn der Adapter myzel-displays installiert ist und Wetter holt. Weitergegeben werden nur Wetterlage und Tag oder Nacht, nicht der Ort. Protokoll 10, braucht Myzel Home 0.7.7; ältere Apps merken davon nichts.
+
+### 0.9.0-alpha.6
+
+Vorabversion. Präsenzmelder mit mehreren Zonen (occupancy_1, occupancy_2 usw.) gelten jetzt als Bewegung, die App zeigt damit, ob jemand im Raum ist.
+
+### 0.9.0-alpha.5
+
+Vorabversion. Karten: Ohne den Haken „In ‚Gerade an‘ zeigen“ zählt eine Lampe oder ein Schalter in der App nicht mehr als laufend, etwa ein Hauptschalter oder ein Display; in ihrem Raum bleiben sie. Protokoll 9, braucht Myzel Home 0.7.3; ältere Apps merken davon nichts.
+
+### 0.9.0-alpha.4
+
+Vorabversion. App koppeln: Der QR-Code bleibt stehen, bis sich das Handy gemeldet hat, dann geht es im Dialog von selbst weiter mit Rückfrage, Wahl des Profils und Ergebnis. Ohne Handy lässt sich nichts mehr überspringen; ein abgelaufener Code lässt sich im selben Fenster erneuern.
+
+### 0.9.0-alpha.3
+
+Vorabversion. Eigene Blöcke für Blockly im Skript-Adapter, siehe oben, und der Datenpunkt `info.uebersicht` mit den Namen der Apps und Zonen
+
+### 0.9.0-alpha.2
+
+Vorabversion. Protokoll 8 für die neue Darstellung der Geräte: je Messwert `art` (Temperatur, Bewegung, offen …), je Karte `erreichbar` mit dem Datenpunkt des Geräts, je Zustand `seit`. Apps bis Protokoll 7 merken davon nichts
+
+### 0.9.0-alpha.1
+
+Vorabversion, nur über den Zweig `vorab` auf GitHub. Zonenwechsel und geänderte Zonenstände stehen im Log, etwa „Zone „Zuhause“ betreten um 17:42:10“ oder „Zonen nicht aktiv um 09:15:03: Standort am Handy aus“. Die Uhrzeit ist die vom Handy, die Zeile selbst trägt die Ankunft; Nachgeliefertes erkennt man so. Nur Namen, nie ein Ort. Den Stand, den jede neue Verbindung wieder schickt, nennt das Log nur, wenn er sich geändert hat
+
+### 0.9.0-alpha.0
+
+Vorabversion für den Alltagstest der Zonen, nur über den Zweig `vorab` auf GitHub (`iobroker url https://github.com/Beast-Panik/ioBroker.myzel-app/tree/vorab`)
+
+Zonen, Teil Adapter (Z1): Reiter „Zonen“ zum Anlegen, Ändern und Löschen von Orten; Datenarten „Zonen“ mit Wahl der Zonen und „Standort“ im Dialog „Handydaten“. Protokoll 7 mit `zonen` in `willkommen` und `rechte` und den Nachrichten `zone`, `zonenstand` und `standort`; Apps bis Protokoll 6 merken davon nichts. Datenpunkte `apps.<id>.zonen.*` und `apps.<id>.standort.*`. Der Simulator kennt die neuen Nachrichten
+
+Zonen, Teil App (Z2): Grund `aus` für „in der App ausgeschaltet“; Nachricht `vorschlag` mit einem Standort vom Handy, der im Dialog einer Zone 15 Minuten lang als „Vom Handy übernehmen“ steht. Gespeichert wird er nur im Speicher und nur, wenn jemand ihn übernimmt und die Zone speichert
+
+Ein beschädigtes Objekt `apps.<id>`, etwa nach einem fehlerhaften `iobroker object set`, hebt die Kopplung nicht mehr auf. Der Adapter trennt die App mit 1011 statt 4008 oder 4001; sie behält ihren Zugang, versucht es weiter und ist wieder verbunden, sobald das Objekt heil ist. Anmelden kann sie sich ohne gültiges Objekt weiterhin nicht. Fehlt das Objekt oder steht darin ein anderer Zugang, ist die Kopplung wie bisher aufgehoben. Gewarnt wird einmal je App, nicht bei jedem Versuch. Gilt auch für alle schon installierten Apps
+
+Sicherheitsprüfung der Zonen (Z4): Zonen im Admin auszuschalten wirkt sofort, ein Stand danach setzt `zonen.aktiv` nicht wieder auf `true`. Eine neue Zone unter der ID einer gelöschten geht nicht ungefragt an deren Apps. Höchstens 20 Zonen je App. Die Mengen gelten je App über alle Sitzungen. Nach „Entfernen“ und bei Apps mit Protokoll 6 steht `zonen.aktiv` auf `false` mit Grund. Umbenennen außerhalb des Reiters behält die übrigen Einstellungen des Datenpunkts, eine kurz unbrauchbare Zone löscht ihn nicht
 
 ### 0.8.1
 

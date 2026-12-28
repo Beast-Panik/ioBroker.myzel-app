@@ -161,15 +161,22 @@ class Verbindung {
     }
   }
 }
+const TLS12 = {
+  minVersion: "TLSv1.2",
+  ciphers: "ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384",
+  ecdhCurve: "P-256",
+  honorCipherOrder: true
+};
 class Kern {
   constructor(o) {
     this.o = o;
-    var _a;
+    var _a, _b;
     this.grenzen = (_a = o.grenzen) != null ? _a : import_grenzen.GRENZEN;
+    this.pfad = (_b = o.pfad) != null ? _b : "/v1";
     this.kontext = import_node_tls.default.createSecureContext({
       key: o.identitaet.schluessel,
       cert: o.identitaet.zertifikat,
-      minVersion: "TLSv1.3"
+      ...o.tls === "1.2" ? TLS12 : { minVersion: "TLSv1.3" }
     });
     this.wss = new import_ws.WebSocketServer({
       noServer: true,
@@ -197,6 +204,7 @@ class Kern {
   }
   grenzen;
   kontext;
+  pfad;
   http = import_node_http.default.createServer();
   wss;
   eingaenge = /* @__PURE__ */ new Set();
@@ -281,7 +289,7 @@ class Kern {
   }
   upgrade(anfrage, socket, kopf) {
     const eingang = this.zuordnung.get(socket);
-    if (!eingang || anfrage.method !== "GET" || anfrage.url !== "/v1") {
+    if (!eingang || anfrage.method !== "GET" || anfrage.url !== this.pfad) {
       this.antworte(socket, 404);
       return;
     }

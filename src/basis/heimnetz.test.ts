@@ -30,7 +30,12 @@ describe('Heimnetz', () => {
             virbr0: [schnittstelle('192.168.122.1')],
             eth1: [schnittstelle('172.16.5.5'), schnittstelle('172.32.0.1'), schnittstelle('169.254.1.1')],
         });
-        expect(adressen).to.deep.equal(['192.168.178.20:8095', '192.168.77.7:8095', '172.16.5.5:8095', '[fd00::20]:8095']);
+        expect(adressen).to.deep.equal([
+            '192.168.178.20:8095',
+            '192.168.77.7:8095',
+            '172.16.5.5:8095',
+            '[fd00::20]:8095',
+        ]);
     });
 
     it('liefert höchstens vier Adressen', () => {
@@ -81,6 +86,7 @@ describe('Heimnetz', () => {
         const genommen: string[] = [];
         const heimnetz = new Heimnetz({
             port: 0,
+            fuer: 'Apps',
             nimm: (_strom, herkunft) => genommen.push(herkunft.adresse),
             log: {
                 debug: t => log.push(`debug ${t}`),

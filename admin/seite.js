@@ -1,6 +1,7 @@
-// Gemeinsam für die Seiten in den Reitern „Karten“, „Räume“, „Profile“ (KONZEPT-KARTEN.md, Abschnitte 12 und 13) und
-// „Fernzugang“ (KONZEPT-FERNZUGANG.md, Abschnitt 12) der Instanzeinstellungen: Verbindung zur Instanz, Thema, Texte, Kacheln,
-// Dialog. Die Seiten zeigen nur und fragen; prüfen und speichern tut die Instanz über sendTo (src/admin/).
+// Gemeinsam für die Seiten in den Reitern „Karten“, „Räume“, „Profile“ (KONZEPT-KARTEN.md, Abschnitte 12 und 13),
+// „Fernzugang“ (KONZEPT-FERNZUGANG.md, Abschnitt 12) und „Zonen“ (KONZEPT-ZONEN.md, Abschnitt 16) der
+// Instanzeinstellungen und die Seite im Dialog „App koppeln“: Verbindung zur Instanz, Thema, Texte, Kacheln, Dialog. Die Seiten zeigen nur und fragen; prüfen
+// und speichern tut die Instanz über sendTo (src/admin/).
 
 export const instanz = new URLSearchParams(location.search).get('instanz');
 
@@ -10,7 +11,13 @@ const GEMEINSAM = {
         abbrechen: 'Abbrechen',
         loeschen: 'Löschen',
         ohneRaum: 'Ohne Raum',
-        typen: { lampe: 'Lampe', schalter: 'Schalter', messwert: 'Messwert', thermostat: 'Thermostat' },
+        typen: {
+            lampe: 'Lampe',
+            schalter: 'Schalter',
+            messwert: 'Messwert',
+            thermostat: 'Thermostat',
+            medien: 'Medien',
+        },
         ablehnung: {
             nichtBereit: 'Die Instanz ist noch nicht bereit oder ihr Start ist gescheitert. Bitte das Log ansehen.',
             gescheitert: 'Das hat nicht geklappt:',
@@ -23,7 +30,13 @@ const GEMEINSAM = {
         abbrechen: 'Cancel',
         loeschen: 'Delete',
         ohneRaum: 'No room',
-        typen: { lampe: 'Lamp', schalter: 'Switch', messwert: 'Measurement', thermostat: 'Thermostat' },
+        typen: {
+            lampe: 'Lamp',
+            schalter: 'Switch',
+            messwert: 'Measurement',
+            thermostat: 'Thermostat',
+            medien: 'Media',
+        },
         ablehnung: {
             nichtBereit: 'The instance is not ready yet or its start failed. Please check the log.',
             gescheitert: 'That did not work:',
@@ -39,8 +52,13 @@ const SYMBOLE = {
     schalter: 'M12 3v8M7.1 6.3a7 7 0 1 0 9.8 0',
     messwert: 'M4.5 17a8 8 0 1 1 15 0M12 14l3.5-4.5M12 14h.01',
     thermostat: 'M10 13.5V5a2 2 0 1 1 4 0v8.5a4 4 0 1 1-4 0zM12 9v6',
+    medien: 'M4 5h16v11H4zM8.5 20h7M10.5 8v5l4-2.5z',
     profil: 'M12 12a4 4 0 1 0 0-8a4 4 0 1 0 0 8zM4.5 21a7.5 7.5 0 0 1 15 0',
     raum: 'M4 20V10l8-6 8 6v10M4 20h16M10 20v-5h4v5',
+    zone: 'M12 21s-6-5.3-6-10a6 6 0 0 1 12 0c0 4.7-6 10-6 10zM12 13a2 2 0 1 0 0-4a2 2 0 1 0 0 4z',
+    handy: 'M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM10 18h4',
+    haken: 'M5 12.5l4.5 4.5L19 7.5',
+    kreuz: 'M6.5 6.5l11 11M17.5 6.5l-11 11',
     zahnrad:
         'M19 9.8L21.5 10.4L21.5 13.6L19 14.2L18.5 15.4L19.8 17.5L17.5 19.8L15.4 18.5L14.2 19L13.6 21.5L10.4 21.5' +
         'L9.8 19L8.6 18.5L6.5 19.8L4.2 17.5L5.5 15.4L5 14.2L2.5 13.6L2.5 10.4L5 9.8L5.5 8.6L4.2 6.5L6.5 4.2L8.6 5.5' +

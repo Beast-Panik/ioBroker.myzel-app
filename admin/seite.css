@@ -766,3 +766,182 @@ input[aria-invalid='true'] {
 .appstand.unterwegs {
     color: var(--haupt);
 }
+
+/* Zonenseite */
+.kachel .kennung {
+    font-family: ui-monospace, 'Roboto Mono', monospace;
+    font-size: 12px;
+}
+.mittelzeile {
+    align-items: flex-end;
+}
+.mittelzeile .knopf {
+    flex: none;
+}
+.zeile > .radiusfeld {
+    flex: 0 1 160px;
+}
+.idfeld input[readonly] {
+    color: var(--leise);
+    background: var(--flaeche);
+}
+
+.vorschlaege {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.vorschlag {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 10px;
+    padding: 8px 10px;
+    border: 1px solid var(--haupt);
+    border-radius: 8px;
+}
+.vorschlag .text {
+    flex: 1;
+    min-width: 200px;
+}
+
+/* Dialog „App koppeln“: jeder Schritt mittig auf derselben Fläche, die Meldung mit eigenem Platz darunter */
+body.koppeln {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    padding: 4px;
+}
+
+.koppeln main {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+}
+
+.koppeln .meldung,
+.koppeln .meldung:empty {
+    display: block;
+    flex: none;
+    min-height: 1.45em;
+    margin: 4px 0 0;
+    text-align: center;
+}
+
+.schritt {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    min-height: 100%;
+    text-align: center;
+}
+
+.schritt p,
+.schritt h2 {
+    margin: 0;
+}
+
+.schritt h2 {
+    font-size: 18px;
+    font-weight: 600;
+    outline: none;
+    overflow-wrap: anywhere;
+}
+
+/* Immer dunkel auf hell, auch im dunklen Thema: Viele Leser erkennen umgekehrte Codes nicht. */
+.qr {
+    width: min(320px, 100%, calc(100vh - 140px));
+    min-width: 200px;
+    aspect-ratio: 1;
+    border-radius: 8px;
+    background: #fff;
+    fill: #000;
+}
+
+.warten {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 600;
+}
+
+.warten .punkt {
+    background: var(--haupt);
+    animation: warten 1.6s ease-in-out infinite;
+}
+
+@keyframes warten {
+    50% {
+        opacity: 0.25;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .warten .punkt {
+        animation: none;
+    }
+}
+
+.symbol.gross {
+    display: grid;
+    place-items: center;
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    background: var(--flaeche-hover);
+    color: var(--haupt);
+}
+
+.symbol.gross svg {
+    width: 32px;
+    height: 32px;
+}
+
+.symbol.gross.gut {
+    color: #2e9d5b;
+}
+
+.symbol.gross.schlecht {
+    color: var(--fehler);
+}
+
+.schritt .feld {
+    width: min(320px, 100%);
+    margin-top: 8px;
+    text-align: left;
+}
+
+.codefeld {
+    font-size: 26px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-align: center;
+}
+
+.profilhinweis {
+    min-height: 2.9em;
+}
+
+/* Kartenseite: Haken mit Erklärung */
+.haken {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    cursor: pointer;
+}
+
+.haken input {
+    flex: none;
+    width: 18px;
+    min-height: 18px;
+    height: 18px;
+    margin: 1px 0 0;
+    accent-color: var(--haupt);
+}
+
+.haken > span,
+.haken .leise {
+    display: block;
+}

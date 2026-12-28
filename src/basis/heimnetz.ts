@@ -1,8 +1,8 @@
 import net from 'node:net';
 import os from 'node:os';
 import type { Duplex } from 'node:stream';
-import type { Protokoll } from '../basis/grenzen';
-import type { Herkunft } from '../basis/kern';
+import type { Protokoll } from './grenzen';
+import type { Herkunft } from './kern';
 
 const WIEDERHOLEN_MS = 60_000;
 const HOECHSTENS_ADRESSEN = 4;
@@ -93,10 +93,12 @@ export interface HeimnetzOptionen {
     nimm: (strom: Duplex, herkunft: Herkunft) => void;
     log: Protokoll;
     zustand: (laeuft: boolean) => void;
+    // Für das Log: „Server für Apps läuft“
+    fuer: string;
     schnittstellen?: () => NodeJS.Dict<os.NetworkInterfaceInfo[]>;
 }
 
-// Bei belegtem Port kein Ausweichen auf einen anderen: Die Apps kennen den Port aus dem QR-Code.
+// Bei belegtem Port kein Ausweichen auf einen anderen: Die Gegenstellen kennen den Port aus der Kopplung.
 export class Heimnetz {
     private server?: net.Server;
     private wiederholung?: NodeJS.Timeout;
@@ -115,7 +117,7 @@ export class Heimnetz {
         this.server = server;
         server.on('error', (fehler: NodeJS.ErrnoException) => {
             const grund = fehler.code === 'EADDRINUSE' ? `Port ${this.o.port} ist belegt` : fehler.message;
-            this.o.log.error(`Server für Apps läuft nicht: ${grund}. Neuer Versuch in einer Minute.`);
+            this.o.log.error(`Server für ${this.o.fuer} läuft nicht: ${grund}. Neuer Versuch in einer Minute.`);
             this.o.zustand(false);
             server.close();
             if (!this.beendet) {
@@ -124,7 +126,7 @@ export class Heimnetz {
         });
         // Ohne Host lauscht Node auf :: und damit auch auf IPv4, ohne IPv6 auf 0.0.0.0.
         server.listen(this.o.port, () => {
-            this.o.log.info(`Server für Apps läuft auf Port ${this.port}`);
+            this.o.log.info(`Server für ${this.o.fuer} läuft auf Port ${this.port}`);
             this.o.zustand(true);
         });
     }

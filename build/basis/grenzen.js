@@ -51,6 +51,8 @@ const GRENZEN = {
   sperreMs: 15 * 6e4,
   sperrlisteEintraege: 1e3,
   einmalMs: 10 * 6e4,
+  // Kopplung mit Code: Anfragen je Fenster im Admin
+  codeAnfragen: 3,
   // Die Fortschrittsanzeige im Admin lässt sich nicht wegklicken, daher kurz
   kopplungWartenMs: 2 * 6e4,
   zukunftMs: 5 * 6e4,

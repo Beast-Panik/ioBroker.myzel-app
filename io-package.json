@@ -1,8 +1,60 @@
 {
     "common": {
         "name": "myzel-app",
-        "version": "0.8.1",
+        "version": "0.9.0",
         "news": {
+            "0.9.0": {
+                "en": "Myzel Home for TV: pairing in the home network with a code, profile and appearance for each TV in the device manager, four themes, dark, light or following daylight. Plus everything from the preview versions, among them zones, media cards, weather and the new start page. Protocol 12; phones stay paired.",
+                "de": "Myzel Home für den Fernseher: koppeln im Heimnetz mit einem Code, Profil und Darstellung je Fernseher im Gerätemanager, vier Themes, dunkel, hell oder nach dem Tageslicht. Dazu alles aus den Vorabversionen, unter anderem Zonen, Medienkarten, Wetter und die neue Startseite. Protokoll 12; Handys bleiben gekoppelt."
+            },
+            "0.9.0-alpha.11": {
+                "en": "Myzel Home for TV: TVs pair in the home network with a code, without typing an address, and appear as devices of their own in the device manager. There you choose the profile and the appearance for each TV, four themes, dark, light or following daylight. Protocol 12; phones and older apps are not affected.",
+                "de": "Myzel Home für den Fernseher: Fernseher koppeln sich im Heimnetz mit einem Code, ohne Adresse einzugeben, und erscheinen als eigene Geräte im Gerätemanager. Dort wählst du je Fernseher das Profil und die Darstellung, vier Themes, dunkel, hell oder nach dem Tageslicht. Protokoll 12; Handys und ältere Apps merken davon nichts."
+            },
+            "0.9.0-alpha.10": {
+                "en": "New card type “Media”: the app shows in the room what is playing, with picture, title and progress, and controls play, pause, next, previous, seeking and volume. Devices of the Emby and Alexa adapters appear ready-made under “Suggestions”. The adapter fetches the pictures and passes them on, so they are visible away from home too. Protocol 11, needs Myzel Home 0.7.14; older apps do not get these cards. Pre-release",
+                "de": "Neuer Kartentyp „Medien“: Die App zeigt im Raum, was gerade läuft, mit Bild, Titel und Fortschritt, und steuert Abspielen, Pause, Vor, Zurück, Spulen und Lautstärke. Geräte aus den Adaptern Emby und Alexa kommen fertig ausgefüllt unter „Vorschläge“. Die Bilder holt der Adapter und gibt sie weiter, so sind sie auch unterwegs zu sehen. Protokoll 11, braucht Myzel Home 0.7.14; ältere Apps bekommen diese Karten nicht. Vorabversion"
+            },
+            "0.9.0-alpha.9": {
+                "en": "In the Cards tab, data points of sensors can now be found by card and room name. For the current temperature of a heating card, the existing temperature sensors come first, so a room sensor can replace the one in the thermostat. Pre-release",
+                "de": "Im Reiter Karten findet die Suche Datenpunkte von Fühlern jetzt auch nach Karte und Raum. Beim Ist einer Heizung stehen die vorhandenen Temperaturfühler zuerst, damit ein Raumfühler den am Thermostat ersetzen kann. Vorabversion"
+            },
+            "0.9.0-alpha.8": {
+                "en": "If a Zigbee2MQTT group does not confirm on, off, brightness or color because the Zigbee stick is busy, the adapter now sends the last value again until the group confirms it, at most five times. Pre-release",
+                "de": "Bestätigt eine Gruppe aus Zigbee2MQTT Schalten, Helligkeit oder Farbe nicht, weil der Funkstick beschäftigt ist, sendet der Adapter den letzten Wert jetzt nach, bis die Gruppe bestätigt, höchstens fünfmal. Vorabversion"
+            },
+            "0.9.0-alpha.7": {
+                "en": "The app shows the current weather in the header of the home page if the adapter myzel-displays is installed and fetches weather. Only the weather condition and day or night are passed on, not the place. Protocol 10, needs Myzel Home 0.7.7; older apps notice nothing. Pre-release",
+                "de": "Die App zeigt im Kopf der Startseite das aktuelle Wetter, wenn der Adapter myzel-displays installiert ist und Wetter holt. Weitergegeben werden nur Wetterlage und Tag oder Nacht, nicht der Ort. Protokoll 10, braucht Myzel Home 0.7.7; ältere Apps merken davon nichts. Vorabversion"
+            },
+            "0.9.0-alpha.6": {
+                "en": "Presence sensors with several zones (occupancy_1, occupancy_2 and so on) now count as motion, so the app shows whether someone is in the room. Pre-release",
+                "de": "Präsenzmelder mit mehreren Zonen (occupancy_1, occupancy_2 usw.) gelten jetzt als Bewegung, die App zeigt damit, ob jemand im Raum ist. Vorabversion"
+            },
+            "0.9.0-alpha.5": {
+                "en": "Cards: with the tick \"Show in 'On now'\" removed, a lamp or switch no longer counts as running in the app, such as a main switch or a display; it stays in its room. Protocol 9, needs Myzel Home 0.7.3; older apps notice nothing. Pre-release",
+                "de": "Karten: Ohne den Haken „In ‚Gerade an‘ zeigen“ zählt eine Lampe oder ein Schalter in der App nicht mehr als laufend, etwa ein Hauptschalter oder ein Display; in ihrem Raum bleiben sie. Protokoll 9, braucht Myzel Home 0.7.3; ältere Apps merken davon nichts. Vorabversion"
+            },
+            "0.9.0-alpha.4": {
+                "en": "Pairing an app: the QR code stays until the phone has reported, then the dialog continues by itself with the question, the choice of profile and the result. Without a phone nothing can be skipped any more; an expired code can be renewed in the same window. Pre-release",
+                "de": "App koppeln: Der QR-Code bleibt stehen, bis sich das Handy gemeldet hat, dann geht es im Dialog von selbst weiter mit Rückfrage, Wahl des Profils und Ergebnis. Ohne Handy lässt sich nichts mehr überspringen; ein abgelaufener Code lässt sich im selben Fenster erneuern. Vorabversion"
+            },
+            "0.9.0-alpha.3": {
+                "en": "Own Blockly blocks for the script adapter: send notices, triggers for apps, zones and notifications from the phone, values and states of the apps. Pre-release",
+                "de": "Eigene Blockly-Blöcke für den Skript-Adapter: Hinweise senden, Auslöser für Apps, Zonen und Benachrichtigungen vom Handy, Werte und Zustände der Apps. Vorabversion"
+            },
+            "0.9.0-alpha.2": {
+                "en": "Protocol 8: for each reading the app learns what it measures, whether a device is reachable and since when a state applies. Older apps notice nothing. Pre-release",
+                "de": "Protokoll 8: Die App erfährt je Messwert, was er misst, ob ein Gerät erreichbar ist und seit wann ein Zustand gilt. Ältere Apps merken davon nichts. Vorabversion"
+            },
+            "0.9.0-alpha.1": {
+                "en": "Zone changes and changed zone states appear in the log with the zone name and the time on the phone, never a location. Pre-release, only via the branch vorab on GitHub",
+                "de": "Zonenwechsel und geänderte Zonenstände stehen im Log, mit dem Namen der Zone und der Uhrzeit vom Handy, nie mit einem Ort. Vorabversion, nur über den Zweig vorab auf GitHub"
+            },
+            "0.9.0-alpha.0": {
+                "en": "Pre-release with zones: tab \"Zones\" for places, data types \"Zones\" and \"Location\" in the phone data dialog, protocol 7 (apps up to protocol 6 notice nothing). Turning zones off in the admin takes effect at once. A damaged app object no longer removes the pairing. Only via the branch vorab on GitHub",
+                "de": "Vorabversion mit Zonen: Reiter „Zonen“ für Orte, Datenarten „Zonen“ und „Standort“ im Dialog „Handydaten“, Protokoll 7 (Apps bis Protokoll 6 merken davon nichts). Zonen im Admin auszuschalten wirkt sofort. Ein beschädigtes App-Objekt hebt die Kopplung nicht mehr auf. Nur über den Zweig vorab auf GitHub"
+            },
             "0.8.1": {
                 "en": "The card of each app in the Apps tab shows live how it is connected: \"Home network\" or \"Relay\" in green, \"Disconnected\" in red, with the battery in the same line. While an app is not connected, apps.<id>.weg is empty. Security review: fixes against a faulty relay, limits for connections via the relay, presence after switching from home network to relay, value ranges for setting, notification folders only for selected apps, faster device detection",
                 "de": "Die Karte jeder App im Reiter Apps zeigt live, wie sie verbunden ist: „Heimnetz“ oder „Vermittler“ in Grün, „Getrennt“ in Rot, den Akku in derselben Zeile. Solange eine App nicht verbunden ist, ist apps.<id>.weg leer. Sicherheitsprüfung: Schutz vor einem fehlerhaften Vermittler, Grenzen für Verbindungen über ihn, Anwesenheit beim Wechsel vom Heimnetz zum Vermittler, Wertebereiche beim Setzen, Ordner für Benachrichtigungen nur für ausgewählte Apps, schnellere Erkennung"
@@ -117,6 +169,7 @@
         "adminUI": {
             "config": "json"
         },
+        "blockly": true,
         "supportedMessages": {
             "deviceManager": true
         },
@@ -183,6 +236,22 @@
                 "read": true,
                 "write": false,
                 "def": false
+            },
+            "native": {}
+        },
+        {
+            "_id": "info.uebersicht",
+            "type": "state",
+            "common": {
+                "role": "json",
+                "name": {
+                    "en": "Names of apps and zones for the Blockly blocks",
+                    "de": "Namen der Apps und Zonen für die Blockly-Blöcke"
+                },
+                "type": "string",
+                "read": true,
+                "write": false,
+                "def": ""
             },
             "native": {}
         },

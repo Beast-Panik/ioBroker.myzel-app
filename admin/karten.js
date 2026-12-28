@@ -28,6 +28,10 @@ const TEXTE = {
         typ: 'Typ',
         raum: 'Raum',
         teile: 'Datenpunkte',
+        geradeAn: 'In „Gerade an“ zeigen',
+        geradeAnHinweis:
+            'Ohne Haken zählt das Gerät in der App nicht als laufend, etwa ein Hauptschalter. In seinem Raum bleibt es.',
+        nichtGeradeAn: 'nicht in „Gerade an“',
         bezeichnung: 'Bezeichnung',
         bezeichnungLeer: 'leer: Name des Datenpunkts',
         suchen: 'Datenpunkt suchen: Wörter aus ID oder Name',
@@ -78,6 +82,21 @@ const TEXTE = {
             farbtemperatur: 'Lichtfarbe',
             soll: 'Soll',
             ist: 'Ist',
+            status: 'Status',
+            titel: 'Titel',
+            reihe: 'Serie, Interpret',
+            album: 'Staffel, Album',
+            bild: 'Bild',
+            dauer: 'Dauer',
+            stelle: 'Stelle',
+            spulen: 'Spulen',
+            abspielen: 'Abspielen',
+            pause: 'Pause',
+            vor: 'Weiter',
+            zurueck: 'Zurück',
+            schnellvor: 'Vorspulen',
+            schnellzurueck: 'Zurückspulen',
+            lautstaerke: 'Lautstärke',
         },
         teilnamen: {
             schalten: 'An und aus (true oder false)',
@@ -90,6 +109,21 @@ const TEXTE = {
             wert4: 'Wert 4',
             soll: 'Solltemperatur (Zahl)',
             ist: 'Isttemperatur (Zahl)',
+            status: 'Status (Text idle, paused, playing oder true, solange etwas läuft)',
+            titel: 'Titel',
+            reihe: 'Serie oder Interpret',
+            album: 'Staffel oder Album',
+            bild: 'Bild (Adresse mit http oder https)',
+            dauer: 'Dauer in Sekunden',
+            stelle: 'Stelle in Sekunden',
+            spulen: 'An eine Stelle springen (Zahl in Prozent)',
+            abspielen: 'Taste Abspielen',
+            pause: 'Taste Pause',
+            vor: 'Taste Weiter',
+            zurueck: 'Taste Zurück',
+            schnellvor: 'Taste Vorspulen, nur ohne „An eine Stelle springen“',
+            schnellzurueck: 'Taste Zurückspulen, nur ohne „An eine Stelle springen“',
+            lautstaerke: 'Lautstärke (Zahl); leer lassen, wenn das Gerät sie nicht verträgt',
         },
         anzahlTeile: n => (n === 1 ? '1 Datenpunkt' : `${n} Datenpunkte`),
         folge: { fehlt: 'fehlt auf den Handys', teilweise: 'zeigt nicht alle Teile' },
@@ -120,6 +154,10 @@ const TEXTE = {
         typ: 'Type',
         raum: 'Room',
         teile: 'Data points',
+        geradeAn: 'Show in “On now”',
+        geradeAnHinweis:
+            'Without the tick the device does not count as running in the app, such as a main switch. It stays in its room.',
+        nichtGeradeAn: 'not in “On now”',
         bezeichnung: 'Label',
         bezeichnungLeer: 'empty: name of the data point',
         suchen: 'Search data point: words from ID or name',
@@ -166,6 +204,21 @@ const TEXTE = {
             farbtemperatur: 'Color temperature',
             soll: 'Target',
             ist: 'Actual',
+            status: 'Status',
+            titel: 'Title',
+            reihe: 'Series, artist',
+            album: 'Season, album',
+            bild: 'Picture',
+            dauer: 'Duration',
+            stelle: 'Position',
+            spulen: 'Seek',
+            abspielen: 'Play',
+            pause: 'Pause',
+            vor: 'Next',
+            zurueck: 'Previous',
+            schnellvor: 'Forward',
+            schnellzurueck: 'Rewind',
+            lautstaerke: 'Volume',
         },
         teilnamen: {
             schalten: 'On and off (true or false)',
@@ -178,6 +231,21 @@ const TEXTE = {
             wert4: 'Value 4',
             soll: 'Target temperature (number)',
             ist: 'Current temperature (number)',
+            status: 'Status (text idle, paused, playing, or true while something is playing)',
+            titel: 'Title',
+            reihe: 'Series or artist',
+            album: 'Season or album',
+            bild: 'Picture (http or https address)',
+            dauer: 'Duration in seconds',
+            stelle: 'Position in seconds',
+            spulen: 'Jump to a position (number in percent)',
+            abspielen: 'Play button',
+            pause: 'Pause button',
+            vor: 'Next button',
+            zurueck: 'Previous button',
+            schnellvor: 'Forward button, only without “Jump to a position”',
+            schnellzurueck: 'Rewind button, only without “Jump to a position”',
+            lautstaerke: 'Volume (number); leave empty if the device cannot cope with it',
         },
         anzahlTeile: n => (n === 1 ? '1 data point' : `${n} data points`),
         folge: { fehlt: 'is missing on the phones', teilweise: 'does not show all parts' },
@@ -221,6 +289,8 @@ function beschrifte() {
     $('typLabel').textContent = t.typ;
     $('raumLabel').textContent = t.raum;
     $('teileLabel').textContent = t.teile;
+    $('geradeAnLabel').textContent = t.geradeAn;
+    $('geradeAnHinweis').textContent = t.geradeAnHinweis;
     $('erkennenText').textContent = t.vorschlaege;
     $('erkanntTitel').textContent = t.vorschlaege;
     $('erkanntErklaerung').textContent = t.erkanntErklaerung;
@@ -252,6 +322,9 @@ function mangeltext(m) {
 
 function kartenkachel(karte) {
     const zeilen = [['art', `${t.typen[karte.typ] ?? karte.typ} · ${t.anzahlTeile(Object.keys(karte.teile).length)}`]];
+    if (karte.geradeAn === false) {
+        zeilen.push(['art', t.nichtGeradeAn]);
+    }
     const folge = karte.maengel?.folge;
     if (folge) {
         const teile = Object.values(karte.maengel.teile).map(mangeltext);
@@ -525,7 +598,7 @@ function auswahlfeld(teil, dp, liste) {
         schliesse();
         info(teil);
     };
-    const zeige = antwort => {
+    const zeige = (antwort, alles) => {
         treffer = antwort.treffer;
         const eintraege = treffer.map((tr, i) => {
             const li = knoten('li');
@@ -533,7 +606,11 @@ function auswahlfeld(teil, dp, liste) {
             li.setAttribute('role', 'option');
             li.dataset.i = String(i);
             li.append(
-                knoten('span', 'vname', tr.einheit ? `${tr.name} (${tr.einheit})` : tr.name),
+                knoten(
+                    'span',
+                    'vname',
+                    (tr.karte ? `${tr.karte}: ` : '') + (tr.einheit ? `${tr.name} (${tr.einheit})` : tr.name),
+                ),
                 knoten('span', 'vid', tr.id),
             );
             return li;
@@ -544,16 +621,17 @@ function auswahlfeld(teil, dp, liste) {
         liste.replaceChildren(...eintraege);
         liste.hidden = false;
         dp.setAttribute('aria-expanded', 'true');
-        markiere(treffer.length > 0 ? 0 : -1);
+        markiere(treffer.length > 0 && !alles ? 0 : -1);
     };
-    const suche = () => {
+    // alles: beim Hineingehen die ganze Auswahl statt nur des Datenpunkts, der schon dort steht; Enter ändert dann nichts
+    const suche = (alles = false) => {
         clearTimeout(zeit);
         zeit = setTimeout(async () => {
             const meine = ++nummer;
             try {
-                const antwort = await frage('datenpunkte', { typ: $('typ').value, teil, suche: dp.value });
+                const antwort = await frage('datenpunkte', { typ: $('typ').value, teil, suche: alles ? '' : dp.value });
                 if (meine === nummer && !antwort.fehler && document.activeElement === dp) {
-                    zeige(antwort);
+                    zeige(antwort, alles);
                 }
             } catch (fehler) {
                 $('fehler').textContent = fehler.message;
@@ -564,7 +642,7 @@ function auswahlfeld(teil, dp, liste) {
     dp.setAttribute('aria-autocomplete', 'list');
     dp.setAttribute('aria-controls', liste.id);
     dp.setAttribute('aria-expanded', 'false');
-    dp.addEventListener('focus', suche);
+    dp.addEventListener('focus', () => suche(dp.value !== ''));
     dp.addEventListener('blur', schliesse);
     dp.addEventListener('input', () => {
         entwurf.teile[teil] = dp.value;
@@ -645,6 +723,7 @@ function zeichneTeile() {
         }),
     );
     art.teile.forEach(({ teil }) => info(teil));
+    $('geradeAnFeld').hidden = !art.laeuft;
 }
 
 function oeffne(karte) {
@@ -665,6 +744,7 @@ function oeffne(karte) {
         karte?.typ ?? 'schalter',
     );
     fuelleAuswahl($('raum'), raumOptionen(), karte?.raum ?? '');
+    $('geradeAn').checked = karte?.geradeAn !== false;
     zeichneTeile();
     $('loeschen').hidden = !karte;
     oeffneDialog(karte ? t.bearbeiten : t.neu);
@@ -699,7 +779,7 @@ function entwurfAlsKarte() {
                   .filter(([, b]) => b !== ''),
           )
         : {};
-    return { name, typ, raum: $('raum').value, teile, bezeichnungen };
+    return { name, typ, raum: $('raum').value, teile, bezeichnungen, geradeAn: $('geradeAn').checked };
 }
 
 async function speichere(ereignis) {

@@ -3,21 +3,28 @@ import gemeinsam from '../protokoll/v1/gemeinsam.schema.json';
 import { type Betrieb, Geraete, Verwaltung, adminOffen } from './admin/geraete';
 import type { Ablehnung } from './admin/eintraege';
 import { FERNBEFEHLE, type Fernbetrieb, Fernseite } from './admin/fernseite';
+import { FERNSEHBEFEHLE, Fernsehseite } from './admin/fernsehseite';
 import { KARTENBEFEHLE, Kartenseite } from './admin/kartenseite';
+import { KOPPLUNGSBEFEHLE, Kopplungsseite } from './admin/kopplungsseite';
 import { PROFILBEFEHLE, Profilseite } from './admin/profilseite';
 import { RAUMBEFEHLE, Raumseite } from './admin/raumseite';
+import { ZONENBEFEHLE, Zonenseite } from './admin/zonenseite';
 import { type Ferneinstellung, istVermittleradresse } from './app/fernzugang';
 import { Katalog } from './app/katalog';
 import { IoBrokerAblage, IoBrokerQuelle, appIdAus } from './app/objekte';
 import { kartenmaengel } from './app/rechte';
 import { stelleUm } from './app/umstellung';
 import { type Server, starteServer } from './app/server';
+import { type Uebersicht, Uebersichtspflege } from './app/uebersicht';
+import { WETTERQUELLE } from './app/wetter';
 import { neueAdapterId } from './basis/kodierung';
 import { erstellePruefer } from './basis/schema';
 import { type Identitaet, erzeugeIdentitaet, fingerabdruck, pruefeIdentitaet } from './basis/zertifikat';
 import { pruefeEinstellungen } from './einstellungen';
-import { automatischeAdressen } from './zugang/heimnetz';
+import { automatischeAdressen } from './basis/heimnetz';
 
+// Name im Zertifikat; ändert er sich, verlieren alle Apps ihren Pin
+const PRODUKT = 'myzel-app';
 const IDENTITAET = 'identitaet';
 const FERNZUGANG = 'fernzugang';
 const pruefeAdapterId = erstellePruefer({ $ref: `${gemeinsam.$id}#/$defs/adapterId` }, [gemeinsam]);
@@ -26,6 +33,7 @@ class MyzelApp extends utils.Adapter {
     private server?: Server;
     private katalog?: Katalog;
     private betrieb?: Betrieb;
+    private uebersicht?: Uebersichtspflege;
     private seiten: [readonly string[], { beantworte(befehl: string, roh: unknown): Promise<unknown> }][] = [];
     private beendet = false;
 
@@ -40,6 +48,9 @@ class MyzelApp extends utils.Adapter {
             this.katalog?.geaendert(id, objekt);
             if (appIdAus(this.namespace, id)) {
                 this.server?.fern?.appsGeaendert();
+                this.uebersicht?.geaendert();
+            } else if (id === 'system.config' || id.startsWith(`${this.namespace}.zonen.`)) {
+                this.uebersicht?.geaendert();
             }
         });
         this.on('message', obj => void this.beantworte(obj));
@@ -49,7 +60,13 @@ class MyzelApp extends utils.Adapter {
     private async onReady(): Promise<void> {
         // Vor dem Start, damit der Gerätemanager auch antwortet, wenn der Start scheitert. Nicht im Konstruktor:
         // Dort gibt es this.log noch nicht.
-        new Geraete(this, new Verwaltung({ namespace: this.namespace, log: this.log, betrieb: () => this.betrieb }));
+        const kopplungsseite = new Kopplungsseite({ namespace: this.namespace });
+        const fernsehseite = new Fernsehseite({ namespace: this.namespace });
+        const betrieb = (): Betrieb | undefined => this.betrieb;
+        new Geraete(
+            this,
+            new Verwaltung({ namespace: this.namespace, log: this.log, betrieb, kopplungsseite, fernsehseite }),
+        );
         const objekte = new IoBrokerQuelle(this);
         const seite = {
             namespace: this.namespace,
@@ -61,10 +78,20 @@ class MyzelApp extends utils.Adapter {
                 objekte.aendereRaum(raum, aendere),
         };
         this.seiten = [
+            [KOPPLUNGSBEFEHLE, kopplungsseite],
+            [FERNSEHBEFEHLE, fernsehseite],
             [KARTENBEFEHLE, new Kartenseite(seite)],
             [PROFILBEFEHLE, new Profilseite(seite)],
             [RAUMBEFEHLE, new Raumseite(seite)],
             [FERNBEFEHLE, new Fernseite({ namespace: this.namespace, betrieb: () => this.fernbetrieb() })],
+            [
+                ZONENBEFEHLE,
+                new Zonenseite({
+                    ...seite,
+                    apps: () => this.betrieb?.ablage,
+                    vorschlaege: () => this.betrieb?.dienst.mittelpunktvorschlaege() ?? [],
+                }),
+            ],
         ];
         try {
             await this.starte();
@@ -134,6 +161,7 @@ class MyzelApp extends utils.Adapter {
             fingerabdruck: fp,
             adressen,
             kopplung: server.kopplung,
+            codekopplung: server.codekopplung,
             dienst: server.dienst,
             katalog,
             ablage,
@@ -141,13 +169,23 @@ class MyzelApp extends utils.Adapter {
         };
         await this.subscribeStatesAsync('apps.*.hinweis.senden');
         await server.dienst.holeHinweiseNach();
+        // Gibt es myzel-displays nicht, kommt hier nie etwas an
+        await this.subscribeForeignStatesAsync(WETTERQUELLE);
+        server.geaendert(WETTERQUELLE, await this.getForeignStateAsync(WETTERQUELLE).catch(() => null));
+        this.uebersicht = new Uebersichtspflege({
+            lies: () => this.liesUebersicht(ablage, katalog),
+            schreibe: json => this.setStateAsync('info.uebersicht', json, true),
+            log: this.log,
+        });
+        await this.uebersicht.aktualisiere();
         const offen = await this.adminOhneAnmeldung().catch(() => []);
         if (offen.length > 0) {
             this.log.warn(adminOffen(offen).de);
         }
     }
 
-    // Die Seiten in den Reitern Karten, Räume und Profile (admin/jsonConfig.json)
+    // Die Seiten in den Reitern Karten, Räume, Profile, Fernzugang und Zonen (admin/jsonConfig.json) und im Dialog zum
+    // Koppeln
     private async beantworte(obj: ioBroker.Message): Promise<void> {
         const seite = this.seiten.find(([befehle]) => befehle.includes(obj?.command))?.[1];
         if (!obj?.callback || !seite) {
@@ -161,6 +199,18 @@ class MyzelApp extends utils.Adapter {
             antwort = { fehler: 'gescheitert', einzelheiten: [(fehler as Error).message] } satisfies Ablehnung;
         }
         this.sendTo(obj.from, obj.command, antwort ?? null, obj.callback);
+    }
+
+    private async liesUebersicht(ablage: IoBrokerAblage, katalog: Katalog): Promise<Uebersicht> {
+        const apps: [string, string][] = [];
+        for (const appId of await ablage.alle()) {
+            const app = await ablage.lies(appId);
+            if (app) {
+                apps.push([app.name, appId]);
+            }
+        }
+        apps.sort(([a, x], [b, y]) => a.localeCompare(b, katalog.sprache) || x.localeCompare(y));
+        return { apps, zonen: katalog.zonen().map(([id, zone]) => [zone.name, id]) };
     }
 
     private fernbetrieb(): Fernbetrieb | undefined {
@@ -189,7 +239,7 @@ class MyzelApp extends utils.Adapter {
         const objekt = await this.getObjectAsync(IDENTITAET);
         if (!objekt) {
             const adapterId = neueAdapterId();
-            const neu = erzeugeIdentitaet(adapterId);
+            const neu = erzeugeIdentitaet(PRODUKT, adapterId);
             await this.setObjectAsync(IDENTITAET, {
                 type: 'config',
                 common: { name: { de: 'Identität für die Apps', en: 'Identity for the apps' } },
@@ -206,7 +256,7 @@ class MyzelApp extends utils.Adapter {
             grund =
                 pruefeAdapterId(adapterId).length > 0
                     ? 'Adapter-ID ungültig'
-                    : pruefeIdentitaet(adapterId, gespeichert);
+                    : pruefeIdentitaet(PRODUKT, adapterId, gespeichert);
         }
         if (grund) {
             this.log.error(
@@ -253,6 +303,7 @@ class MyzelApp extends utils.Adapter {
     private onUnload(callback: () => void): void {
         try {
             this.beendet = true;
+            this.uebersicht?.beende();
             void this.setState('info.connection', false, true);
             void this.setState('info.fernzugang', false, true);
             (this.server?.beende() ?? Promise.resolve())

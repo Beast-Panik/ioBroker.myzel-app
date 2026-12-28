@@ -18,25 +18,12 @@ var __copyProps = (to, from, except, desc) => {
 var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
 var kopplung_exports = {};
 __export(kopplung_exports, {
-  Kopplung: () => Kopplung,
-  LINKFORMAT: () => LINKFORMAT,
-  qrInhalt: () => qrInhalt
+  Kopplung: () => Kopplung
 });
 module.exports = __toCommonJS(kopplung_exports);
 var import_grenzen = require("./grenzen");
 var import_kern = require("./kern");
 var import_kodierung = require("./kodierung");
-const LINKFORMAT = 1;
-function qrInhalt(q) {
-  const teile = [
-    ["v", String(LINKFORMAT)],
-    ["a", q.adapterId],
-    ["f", q.fingerabdruck],
-    ["g", q.geheimnis],
-    ...q.adressen.map((h) => ["h", h])
-  ];
-  return `myzelapp://koppeln?${teile.map(([k, w]) => `${k}=${encodeURIComponent(w)}`).join("&")}`;
-}
 class Kopplung {
   constructor(grenzen = import_grenzen.GRENZEN) {
     this.grenzen = grenzen;
@@ -124,8 +111,6 @@ class Kopplung {
 }
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
-  Kopplung,
-  LINKFORMAT,
-  qrInhalt
+  Kopplung
 });
 //# sourceMappingURL=kopplung.js.map

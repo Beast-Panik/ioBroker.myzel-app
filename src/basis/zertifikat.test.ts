@@ -6,7 +6,7 @@ import { erzeugeIdentitaet, fingerabdruck, pruefeIdentitaet } from './zertifikat
 describe('Zertifikat', () => {
     const adapterId = neueAdapterId();
     const beginn = new Date('2026-11-03T12:00:00Z');
-    const identitaet = erzeugeIdentitaet(adapterId, beginn);
+    const identitaet = erzeugeIdentitaet('myzel-app', adapterId, beginn);
     const x509 = new X509Certificate(identitaet.zertifikat);
 
     it('ist ein selbst signiertes ECDSA-P-256-Zertifikat auf die Adapter-ID, 20 Jahre gültig', () => {
@@ -26,11 +26,18 @@ describe('Zertifikat', () => {
     });
 
     it('nimmt die eigene Identität an und erkennt unbrauchbare', () => {
-        expect(pruefeIdentitaet(adapterId, identitaet)).to.equal(undefined);
-        const fremd = erzeugeIdentitaet(adapterId);
-        expect(pruefeIdentitaet(adapterId, { ...identitaet, schluessel: fremd.schluessel })).to.contain('passt nicht');
-        expect(pruefeIdentitaet(neueAdapterId(), identitaet)).to.contain('anderen Adapter-ID');
-        expect(pruefeIdentitaet(adapterId, { ...identitaet, zertifikat: 'kaputt' })).to.contain('Zertifikat');
-        expect(pruefeIdentitaet(adapterId, { ...identitaet, schluessel: 'kaputt' })).to.contain('Schlüssel');
+        expect(pruefeIdentitaet('myzel-app', adapterId, identitaet)).to.equal(undefined);
+        const fremd = erzeugeIdentitaet('myzel-app', adapterId);
+        expect(pruefeIdentitaet('myzel-app', adapterId, { ...identitaet, schluessel: fremd.schluessel })).to.contain(
+            'passt nicht',
+        );
+        expect(pruefeIdentitaet('myzel-app', neueAdapterId(), identitaet)).to.contain('anderen Adapter-ID');
+        expect(pruefeIdentitaet('myzel-displays', adapterId, identitaet)).to.contain('anderen Adapter-ID');
+        expect(pruefeIdentitaet('myzel-app', adapterId, { ...identitaet, zertifikat: 'kaputt' })).to.contain(
+            'Zertifikat',
+        );
+        expect(pruefeIdentitaet('myzel-app', adapterId, { ...identitaet, schluessel: 'kaputt' })).to.contain(
+            'Schlüssel',
+        );
     });
 });

@@ -11,6 +11,8 @@ export interface Zustand {
     val: Wert;
     ack: boolean;
     ts: number;
+    // Seit wann der Wert so ist; nur für Apps ab Protokoll 8
+    seit?: number;
 }
 
 // Eigene Schnittstelle, damit Abo und Setzen ohne ioBroker testbar sind.
@@ -34,14 +36,17 @@ export function alsWert(val: unknown): Wert {
     return text !== undefined && text.length <= TEXT_HOECHSTENS ? text : null;
 }
 
-export function alsZustand(state: ioBroker.State | null | undefined): Zustand | null {
+const zeit = (t: unknown): number => (typeof t === 'number' && Number.isFinite(t) && t > 0 ? Math.round(t) : 0);
+
+export function alsZustand(state: ioBroker.State | null | undefined, mitSeit = false): Zustand | null {
     if (!state) {
         return null;
     }
     return {
         val: alsWert(state.val),
         ack: state.ack === true,
-        ts: Number.isFinite(state.ts) && state.ts > 0 ? Math.round(state.ts) : 0,
+        ts: zeit(state.ts),
+        ...(mitSeit && zeit(state.lc) > 0 ? { seit: zeit(state.lc) } : {}),
     };
 }
 
@@ -156,10 +161,13 @@ export interface WerteversandOptionen {
     verbindung: Verbindung;
     stelle: Abostelle;
     quelle: Zustandsquelle;
+    schreibe: Zustandsquelle['schreibe'];
     rechte: Rechtestand;
     log: Protokoll;
     // Kleiner als der Sendepuffer, sonst trennt schon ein einzelner Teil
     teilBytes: number;
+    // Ab Protokoll 8: jeder Zustand mit seit
+    mitSeit: boolean;
 }
 
 /** Rechte, Abo, gesammelte Änderungen und Setzen für eine Sitzung (Abschnitt 5.4 des Detailentwurfs). */
@@ -235,7 +243,7 @@ export class Werteversand implements Empfaenger {
                 ablehnen(fehler.code, fehler.grund);
                 return;
             }
-            await this.o.quelle.schreibe(id, val, `App ${this.o.appId}`);
+            await this.o.schreibe(id, val, `App ${this.o.appId}`);
         } catch {
             // Ohne Fehlertext: Er könnte den Wert enthalten, und Werte aus setze gehören nie ins Log.
             this.o.log.warn(`App ${this.o.appId}: setze ${id} fehlgeschlagen`);
@@ -252,7 +260,7 @@ export class Werteversand implements Empfaenger {
         // Die zuletzt gemeldete Änderung gilt, ohne Vergleich der Zeitstempel: ioBroker meldet in Reihenfolge, ts dagegen
         // darf der Schreiber setzen, etwa ein Geräteadapter mit der Zeit seines Gateways. Eine Bestätigung mit älterem ts
         // fiele sonst weg, und die App zeigte bis zur nächsten Änderung den falschen Stand.
-        this.offen.set(id, alsZustand(state));
+        this.offen.set(id, alsZustand(state, this.o.mitSeit));
         // In der Reihe mit dem Abo: Sonst überholte eine Änderung die werte, deren Lesen vorher begonnen hat.
         this.sammeln ??= setTimeout(() => {
             this.nacheinander(() => this.versende()).catch((fehler: Error) =>
@@ -308,7 +316,7 @@ export class Werteversand implements Empfaenger {
         // Die Rechte können sich während des Lesens geändert haben.
         const werte = [...neu]
             .filter(i => this.erlaubt(i))
-            .map((id): [string, Zustand | null] => [id, alsZustand(states[id])]);
+            .map((id): [string, Zustand | null] => [id, alsZustand(states[id], this.o.mitSeit)]);
         await this.sendeInTeilen('werte', werte);
     }
 

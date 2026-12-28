@@ -13,11 +13,14 @@ import {
     alsProfil,
     bereich,
     berechneRechte,
+    type Merkmale,
+    erreichbarkeit,
     inhaltFuer,
     istPersoenlich,
     kartenmaengel,
     Rechtestand,
     rechteFuer,
+    wertart,
 } from './rechte';
 
 const lampe = (teile: Record<string, string>, raum = 'enum.rooms.wohnzimmer'): Karte => ({
@@ -219,7 +222,14 @@ describe('Rechte aus Profilen', () => {
             });
         const [k] = karten(profil({ karten: [{ id: 'fuehler', recht: 'schreiben' }] }), q);
         expect(k.teile).to.deep.equal({
-            wert1: { id: 'z.0.s.temp', typ: 'number', einheit: '°C', recht: 'lesen', name: 'Temperatur' },
+            wert1: {
+                id: 'z.0.s.temp',
+                typ: 'number',
+                einheit: '°C',
+                recht: 'lesen',
+                name: 'Temperatur',
+                art: 'temperatur',
+            },
             wert2: {
                 id: 'z.0.s.fenster',
                 typ: 'boolean',
@@ -300,9 +310,75 @@ describe('Rechte aus Profilen', () => {
                 const alt = inhaltFuer(inhalt, v);
                 expect(alt).to.not.have.property('etagen');
                 expect(alt.raeume.every(r => !('etage' in r))).to.equal(true);
-                expect(alt.karten).to.equal(inhalt.karten);
+                expect(alt.karten.map(k => k.id)).to.deep.equal(inhalt.karten.map(k => k.id));
             }
-            expect(inhaltFuer(inhalt, 5)).to.equal(inhalt);
+            expect(inhaltFuer(inhalt, 5).etagen).to.equal(inhalt.etagen);
+            expect(inhaltFuer(inhalt, 9)).to.equal(inhalt);
+        });
+
+        it('Medien erst ab Protokoll 11, davor auch ohne Räume und Etagen, in denen nur sie stehen', () => {
+            const q = new Speicherquelle()
+                .datenpunkt('emby.0.tv.media.state', { type: 'string', write: false }, 'idle')
+                .datenpunkt('emby.0.tv.command.seek', { type: 'number', min: 0, max: 100 }, 0)
+                .datenpunkt('emby.0.tv.online', { type: 'boolean' }, false)
+                .datenpunkt('z.0.an', { type: 'boolean' }, true)
+                .raum('bad', 'Bad', [])
+                .raum('flur', 'Flur', [])
+                .etage('eg', etage('Erdgeschoss', 'EG', 0, ['enum.rooms.flur']))
+                .etage('og', etage('Obergeschoss', 'OG', 1, ['enum.rooms.bad']))
+                .karte('licht', {
+                    name: 'Licht',
+                    typ: 'schalter',
+                    raum: 'enum.rooms.flur',
+                    teile: { schalten: 'z.0.an' },
+                })
+                .karte('tv', {
+                    name: 'TV',
+                    typ: 'medien',
+                    raum: 'enum.rooms.bad',
+                    teile: { status: 'emby.0.tv.media.state', spulen: 'emby.0.tv.command.seek' },
+                });
+            const raeume = ['bad', 'flur'].map(r => ({ enum: `enum.rooms.${r}`, recht: 'schreiben' as const }));
+            const stand = berechneRechte(profil({ raeume }), q.katalog);
+            const { inhalt } = stand;
+            const tv = inhalt.karten.find(k => k.id === 'tv');
+            expect(tv).to.not.have.property('erreichbar');
+            expect(tv?.teile.spulen).to.include({ schritt: 0.01, recht: 'schreiben' });
+            expect(tv?.teile.status.recht).to.equal('lesen');
+            expect(stand.passt('emby.0.tv.command.seek', 101)).to.equal(false);
+            expect(inhaltFuer(inhalt, 11)).to.equal(inhalt);
+            const alt = inhaltFuer(inhalt, 10);
+            expect(alt.karten.map(k => k.id)).to.deep.equal(['licht']);
+            expect(alt.raeume.map(r => r.name)).to.deep.equal(['Flur']);
+            expect(alt.etagen?.map(e => e.id)).to.deep.equal(['eg']);
+        });
+
+        it('Ausnahmen von „Gerade an“ nur bei Lampe und Schalter und erst ab Protokoll 9', () => {
+            const native = { name: 'Haupt', typ: 'schalter' as const, raum: '', teile: { schalten: 'z.0.haupt' } };
+            expect(alsKarte({ ...native, geradeAn: false })).to.not.be.an('array');
+            expect(alsKarte({ ...native, geradeAn: 'nein' })).to.be.an('array');
+            const messwert = { ...native, typ: 'messwert', teile: { wert1: 'z.0.haupt' }, geradeAn: false };
+            expect(alsKarte(messwert)).to.be.an('array');
+            const q = new Speicherquelle()
+                .datenpunkt('z.0.haupt', { type: 'boolean' }, true)
+                .karte('aus', { ...native, geradeAn: false })
+                .karte('normal', { ...native, geradeAn: true });
+            const frei = [
+                { id: 'aus', recht: 'schreiben' as const },
+                { id: 'normal', recht: 'schreiben' as const },
+            ];
+            const { inhalt } = berechneRechte(profil({ karten: frei }), q.katalog);
+            expect(inhalt.karten.map(k => [k.id, k.geradeAn])).to.deep.equal([
+                ['aus', false],
+                ['normal', undefined],
+            ]);
+            expect(inhalt.karten[1]).to.not.have.property('geradeAn');
+            for (const v of [3, 5, 8]) {
+                expect(
+                    inhaltFuer(inhalt, v).karten.some(k => 'geradeAn' in k),
+                    `Version ${v}`,
+                ).to.equal(false);
+            }
         });
 
         it('unbrauchbare Etagen fehlen', () => {
@@ -550,6 +626,52 @@ describe('Karten und Schema', () => {
                 handydaten: { akku: false, anruf: false, benachrichtigung: false },
             };
             expect(adapterPruefer().pruefe(nachricht), recht).to.deep.equal([]);
+        }
+    });
+});
+
+describe('Art und Erreichbarkeit (Protokoll 8)', () => {
+    const faelle: [string, Merkmale, string | undefined][] = [
+        ['z.0.a.occupancy', { type: 'boolean', role: 'sensor.motion' }, 'bewegung'],
+        ['z.0.a.occupancy_1', { type: 'boolean', role: 'state' }, 'bewegung'],
+        ['z.0.a.occupancy_10', { type: 'boolean', role: 'state' }, 'bewegung'],
+        ['z.0.a.presence_event', { type: 'boolean', role: 'state' }, undefined],
+        ['z.0.a.presence', { type: 'boolean', role: 'state' }, 'bewegung'],
+        ['z.0.a.opened', { type: 'boolean', role: 'sensor.window' }, 'offen'],
+        ['z.0.a.contact', { type: 'boolean', role: 'state' }, undefined],
+        ['z.0.a.temperature', { type: 'number', role: 'value.temperature', unit: '°C' }, 'temperatur'],
+        ['z.0.a.device_temperature', { type: 'number', role: 'value.temperature', unit: '°C' }, 'technik'],
+        ['z.0.a.humidity', { type: 'number', role: 'value.humidity', unit: '%' }, 'feuchte'],
+        ['z.0.a.illuminance', { type: 'number', role: 'value.brightness', unit: 'lux' }, 'helligkeit'],
+        ['z.0.a.illuminance_raw', { type: 'number', role: 'value.brightness' }, 'helligkeit_roh'],
+        ['z.0.a.pressure', { type: 'number', role: 'value.pressure', unit: 'hPa' }, 'luftdruck'],
+        ['z.0.a.battery', { type: 'number', role: 'value.battery', unit: '%' }, 'technik'],
+        ['z.0.a.opened', { type: 'string', role: 'sensor.window' }, undefined],
+        ['0_userdata.0.x', { type: 'number' }, undefined],
+    ];
+    for (const [id, m, art] of faelle) {
+        it(`${id} ${JSON.stringify(m)}: ${art}`, () => expect(wertart(id, m)).to.equal(art));
+    }
+
+    it('Erreichbarkeit aus dem Gerät, nie aus Handydaten', () => {
+        const dps: Record<string, string> = {
+            'zigbee2mqtt.0.0x1.available': 'boolean',
+            'hm-rpc.0.ABC.0.UNREACH': 'boolean',
+            'bshb.0.hdm:1.status': 'string',
+            'fremd.0.x.status': 'string',
+            'myzel-app.0.apps.a.online': 'boolean',
+            'shelly.0.online': 'boolean',
+        };
+        const quelle = {
+            eigeneApps: 'myzel-app.0.apps',
+            datenpunkt: (id: string) => (dps[id] ? { type: dps[id] as ioBroker.CommonType } : undefined),
+        };
+        const e = (id: string): unknown => erreichbarkeit(id, quelle);
+        expect(e('zigbee2mqtt.0.0x1.state')).to.deep.equal({ id: 'zigbee2mqtt.0.0x1.available', gut: true });
+        expect(e('hm-rpc.0.ABC.1.STATE')).to.deep.equal({ id: 'hm-rpc.0.ABC.0.UNREACH', gut: false });
+        expect(e('bshb.0.hdm:1.Schalter.an')).to.deep.equal({ id: 'bshb.0.hdm:1.status', gut: 'AVAILABLE' });
+        for (const id of ['fremd.0.x.an', 'myzel-app.0.apps.a.akku.stand', 'shelly.0.geraet', '0_userdata.0.an']) {
+            expect(e(id), id).to.equal(undefined);
         }
     });
 });

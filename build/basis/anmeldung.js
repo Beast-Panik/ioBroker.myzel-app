@@ -55,8 +55,10 @@ class Anmeldung {
       this.lehneAb(v, "ungueltig", gelesen.grund);
     } else if (gelesen.nachricht.t === "hallo") {
       const hallo = gelesen.nachricht;
-      if (v.herkunft.weg === "fern" && hallo.app !== v.herkunft.app) {
-        this.lehneAb(v, "zugang", `App ${hallo.app} \xFCber den Fernzugang einer anderen App`);
+      const kennung = this.o.ziel.kennung(hallo);
+      if (v.herkunft.weg === "fern" && kennung !== v.herkunft.app) {
+        const g = this.o.gegenstelle.name;
+        this.lehneAb(v, "zugang", `${g} ${kennung} \xFCber den Fernzugang einer anderen ${g}`);
       } else {
         await this.hallo(v, hallo);
       }
@@ -66,20 +68,34 @@ class Anmeldung {
       } else {
         this.koppeln(v, gelesen.nachricht);
       }
+    } else if (this.o.weitere && Object.hasOwn(this.o.weitere, gelesen.nachricht.t)) {
+      if (v.herkunft.weg === "fern") {
+        this.lehneAb(v, "zugang", `${gelesen.nachricht.t} geht nur im Heimnetz`);
+      } else {
+        this.o.weitere[gelesen.nachricht.t](v, gelesen.nachricht);
+      }
     } else {
       this.lehneAb(v, "ungueltig", `${gelesen.nachricht.t} vor der Anmeldung`);
     }
   }
   async hallo(v, hallo) {
-    const ergebnis = await this.o.ziel.pruefeZugang(hallo.app, hallo.zugang);
+    const kennung = this.o.ziel.kennung(hallo);
+    const { name, genitiv } = this.o.gegenstelle;
+    const ergebnis = await this.o.ziel.pruefeZugang(kennung, hallo.zugang);
     if (!v.offen) {
+      return;
+    }
+    if (ergebnis === "beschaedigt") {
+      v.sendeFehler("intern");
+      v.schliesse(import_kern.SCHLIESSCODE.intern, "Objekt besch\xE4digt");
+      this.o.log.debug(`Anmeldung von ${v.herkunft.adresse} abgewiesen: Objekt ${genitiv} ${kennung} besch\xE4digt`);
       return;
     }
     if (ergebnis !== "ok") {
       this.lehneAb(
         v,
         "zugang",
-        ergebnis === "unbekannt" ? `App ${hallo.app} unbekannt` : `Zugang der App ${hallo.app} falsch`
+        ergebnis === "unbekannt" ? `${name} ${kennung} unbekannt` : `Zugang ${genitiv} ${kennung} falsch`
       );
       return;
     }
@@ -87,15 +103,14 @@ class Anmeldung {
     await this.o.ziel.angemeldet(v, hallo);
   }
   koppeln(v, koppeln) {
-    const anfrage = { verbindung: v, name: koppeln.name, geraet: koppeln.geraet, version: koppeln.v };
-    if (!this.o.kopplung.melde(koppeln.geheimnis, anfrage)) {
+    if (!this.o.kopplung.melde(koppeln.geheimnis, { verbindung: v, nachricht: koppeln, version: koppeln.v })) {
       this.lehneAb(v, "zugang", "Einmalgeheimnis falsch, verbraucht oder abgelaufen");
       return;
     }
     v.fristErfuellt();
     this.o.log.info(`Kopplungsanfrage von ${v.herkunft.adresse}, wartet auf Best\xE4tigung im Admin`);
   }
-  // Beim Zugang bekommt die App keinen Grund, damit sie nicht erfährt, ob es die App-ID gibt.
+  // Beim Zugang bekommt die Gegenstelle keinen Grund, damit sie nicht erfährt, ob es ihre Kennung gibt.
   lehneAb(v, code, grund) {
     v.sendeFehler(code, code === "ungueltig" ? { text: grund } : {});
     v.schliesse(import_kern.SCHLIESSCODE[code], code);

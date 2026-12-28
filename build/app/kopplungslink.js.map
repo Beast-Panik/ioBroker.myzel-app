@@ -1,0 +1,7 @@
+{
+  "version": 3,
+  "sources": ["../../src/app/kopplungslink.ts"],
+  "sourcesContent": ["// Kopplungslink im QR-Code f\u00FCr die App\nexport interface Qrangaben {\n    adapterId: string;\n    fingerabdruck: string;\n    geheimnis: string;\n    adressen: string[];\n}\n\n// Format des Kopplungslinks, unabh\u00E4ngig von der Protokollversion: Ein neues Protokoll braucht keinen neuen Link.\nexport const LINKFORMAT = 1;\n\n// Abschnitt 4 des Detailentwurfs\nexport function qrInhalt(q: Qrangaben): string {\n    const teile = [\n        ['v', String(LINKFORMAT)],\n        ['a', q.adapterId],\n        ['f', q.fingerabdruck],\n        ['g', q.geheimnis],\n        ...q.adressen.map(h => ['h', h]),\n    ];\n    return `myzelapp://koppeln?${teile.map(([k, w]) => `${k}=${encodeURIComponent(w)}`).join('&')}`;\n}\n"],
+  "mappings": ";;;;;;;;;;;;;;;;;;AAAA;AAAA;AAAA;AAAA;AAAA;AAAA;AASO,MAAM,aAAa;AAGnB,SAAS,SAAS,GAAsB;AAC3C,QAAM,QAAQ;AAAA,IACV,CAAC,KAAK,OAAO,UAAU,CAAC;AAAA,IACxB,CAAC,KAAK,EAAE,SAAS;AAAA,IACjB,CAAC,KAAK,EAAE,aAAa;AAAA,IACrB,CAAC,KAAK,EAAE,SAAS;AAAA,IACjB,GAAG,EAAE,SAAS,IAAI,OAAK,CAAC,KAAK,CAAC,CAAC;AAAA,EACnC;AACA,SAAO,sBAAsB,MAAM,IAAI,CAAC,CAAC,GAAG,CAAC,MAAM,GAAG,CAAC,IAAI,mBAAmB,CAAC,CAAC,EAAE,EAAE,KAAK,GAAG,CAAC;AACjG;",
+  "names": []
+}

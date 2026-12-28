@@ -123,7 +123,7 @@ class Heimnetz {
     this.server = server;
     server.on("error", (fehler) => {
       const grund = fehler.code === "EADDRINUSE" ? `Port ${this.o.port} ist belegt` : fehler.message;
-      this.o.log.error(`Server f\xFCr Apps l\xE4uft nicht: ${grund}. Neuer Versuch in einer Minute.`);
+      this.o.log.error(`Server f\xFCr ${this.o.fuer} l\xE4uft nicht: ${grund}. Neuer Versuch in einer Minute.`);
       this.o.zustand(false);
       server.close();
       if (!this.beendet) {
@@ -131,7 +131,7 @@ class Heimnetz {
       }
     });
     server.listen(this.o.port, () => {
-      this.o.log.info(`Server f\xFCr Apps l\xE4uft auf Port ${this.port}`);
+      this.o.log.info(`Server f\xFCr ${this.o.fuer} l\xE4uft auf Port ${this.port}`);
       this.o.zustand(true);
     });
   }

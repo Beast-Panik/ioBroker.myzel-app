@@ -6,9 +6,9 @@ import {
     konfigurationszeile,
     neuesFerngeheimnis,
     vermittlerHash,
-} from './fernschluessel';
-import { neueAdapterId, sha256 } from './kodierung';
-import { erstellePruefer } from './schema';
+} from '../basis/fernschluessel';
+import { neueAdapterId, sha256 } from '../basis/kodierung';
+import { erstellePruefer } from '../basis/schema';
 
 const pruefeSchluessel = erstellePruefer({ $ref: `${gemeinsam.$id}#/$defs/vermittlerschluessel` }, [gemeinsam]);
 const GEHEIMNIS = Buffer.from([...Array(32).keys()]).toString('base64url');

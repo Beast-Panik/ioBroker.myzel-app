@@ -22,16 +22,27 @@ __export(server_exports, {
 });
 module.exports = __toCommonJS(server_exports);
 var import_anmeldung = require("../basis/anmeldung");
+var import_codekopplung = require("../basis/codekopplung");
 var import_kern = require("../basis/kern");
 var import_kopplung = require("../basis/kopplung");
+var import_anmeldetypen = require("./anmeldetypen");
 var import_schutz = require("../basis/schutz");
-var import_heimnetz = require("../zugang/heimnetz");
+var import_zertifikat = require("../basis/zertifikat");
+var import_heimnetz = require("../basis/heimnetz");
 var import_dienst = require("./dienst");
 var import_fernzugang = require("./fernzugang");
 async function starteServer(o) {
   const pruefer = (0, import_dienst.appPruefer)(o.versionen);
   const sperrliste = new import_schutz.Sperrliste(o.grenzen);
   const kopplung = new import_kopplung.Kopplung(o.grenzen);
+  const codekopplung = new import_codekopplung.Codekopplung({
+    kontext: import_anmeldetypen.CODE_KONTEXT,
+    adapterId: o.adapterId,
+    fingerabdruck: (0, import_zertifikat.fingerabdruck)(o.identitaet.zertifikat),
+    pruefer,
+    log: o.log,
+    grenzen: o.grenzen
+  });
   let fern;
   const fehlversuch = (adresse) => {
     if (sperrliste.fehlversuch(adresse, Date.now())) {
@@ -56,7 +67,15 @@ async function starteServer(o) {
     fernzugang: () => fern == null ? void 0 : fern.zugang()
   });
   await dienst.starte();
-  const anmeldung = new import_anmeldung.Anmeldung({ pruefer, kopplung, fehlversuch, ziel: dienst, log: o.log });
+  const anmeldung = new import_anmeldung.Anmeldung({
+    pruefer,
+    kopplung,
+    fehlversuch,
+    ziel: dienst,
+    log: o.log,
+    gegenstelle: import_anmeldetypen.GEGENSTELLE,
+    weitere: { anfrage: (v, n) => codekopplung.nimm(v, n) }
+  });
   const kern = new import_kern.Kern({
     identitaet: o.identitaet,
     log: o.log,
@@ -67,6 +86,7 @@ async function starteServer(o) {
   });
   const heimnetz = new import_heimnetz.Heimnetz({
     port: o.port,
+    fuer: "Apps",
     nimm: (strom, herkunft) => kern.nimm(strom, herkunft),
     log: o.log,
     zustand: o.zustand
@@ -95,6 +115,7 @@ async function starteServer(o) {
   }
   return {
     kopplung,
+    codekopplung,
     dienst,
     heimnetz,
     fern,
@@ -103,6 +124,7 @@ async function starteServer(o) {
     async beende() {
       dienst.beende();
       kopplung.brichAb();
+      codekopplung.schliesse();
       fern == null ? void 0 : fern.beende();
       heimnetz.beende();
       await kern.beende();

@@ -1,0 +1,97 @@
+<!doctype html>
+<html>
+    <head>
+        <meta charset="utf-8" />
+        <meta
+            name="viewport"
+            content="width=device-width, initial-scale=1"
+        />
+        <title>Fernseher koppeln</title>
+        <link
+            rel="stylesheet"
+            href="seite.css"
+        />
+        <!-- Verbindung zu ioBroker, wie sie der Admin selbst ausliefert -->
+        <script src="../../lib/js/socket.io.js"></script>
+        <script
+            type="module"
+            src="fernseher.js"
+        ></script>
+    </head>
+    <body class="koppeln">
+        <main>
+            <form
+                class="schritt"
+                id="eingabe"
+                hidden
+            >
+                <p id="anleitung"></p>
+                <p
+                    class="erklaerung"
+                    id="adressen"
+                ></p>
+                <p class="warten">
+                    <span class="punkt"></span>
+                    <span id="warten"></span>
+                </p>
+                <label class="feld">
+                    <span id="codeLabel"></span>
+                    <input
+                        class="codefeld"
+                        id="code"
+                        inputmode="numeric"
+                        autocomplete="off"
+                        maxlength="9"
+                        placeholder="000 000"
+                    />
+                </label>
+                <label class="feld">
+                    <span id="profilLabel"></span>
+                    <select id="profil"></select>
+                </label>
+                <p
+                    class="erklaerung profilhinweis"
+                    id="profilHinweis"
+                ></p>
+                <div class="knoepfe">
+                    <button
+                        type="submit"
+                        class="knopf haupt"
+                        id="koppeln"
+                    ></button>
+                </div>
+            </form>
+
+            <section
+                class="schritt"
+                id="ende"
+                hidden
+            >
+                <span
+                    class="symbol gross"
+                    id="endeSymbol"
+                ></span>
+                <h2
+                    id="endeTitel"
+                    tabindex="-1"
+                ></h2>
+                <p
+                    class="erklaerung"
+                    id="endeText"
+                ></p>
+                <div class="knoepfe">
+                    <button
+                        type="button"
+                        class="knopf haupt"
+                        id="neu"
+                    ></button>
+                </div>
+            </section>
+        </main>
+        <p
+            class="meldung"
+            id="meldung"
+            role="status"
+        ></p>
+    </body>
+</html>

@@ -1,15 +1,17 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://myzel.local/protokoll/app/v1/adapter-an-app.schema.json",
-  "title": "Nachrichten vom Adapter an die App, Protokoll Version 3 bis 6",
+  "title": "Nachrichten vom Adapter an die App, Protokoll Version 3 bis 12",
   "description": "Die App prüft streng und trennt bei Verstoß. Neue Felder kommen nur mit einer neuen Protokollversion.",
   "oneOf": [
     { "$ref": "#/$defs/willkommen" },
+    { "$ref": "#/$defs/kopplung" },
     { "$ref": "#/$defs/gekoppelt" },
     { "$ref": "#/$defs/rechte" },
     { "$ref": "#/$defs/werte" },
     { "$ref": "#/$defs/aenderung" },
     { "$ref": "#/$defs/quittung" },
+    { "$ref": "#/$defs/bild" },
     { "$ref": "#/$defs/hinweis" },
     { "$ref": "#/$defs/fehler" }
   ],
@@ -49,6 +51,10 @@
       "required": ["name"],
       "properties": {
         "name": { "type": "string", "maxLength": 200 },
+        "art": {
+          "description": "Nur ab Protokollversion 8: was der Wert bedeutet; technik gehört zum Sensor selbst, etwa seine eigene Temperatur. Fehlt, wenn der Adapter es nicht erkennt",
+          "enum": ["temperatur", "feuchte", "bewegung", "offen", "helligkeit", "helligkeit_roh", "luftdruck", "co2", "rauch", "wasser", "technik"]
+        },
         "recht": { "const": "lesen" }
       },
       "unevaluatedProperties": false
@@ -129,6 +135,92 @@
         }
       }
     },
+    "medienteile": {
+      "description": "Nur ab Protokollversion 11: Was läuft (status als Text idle, paused oder playing, als Wahrheit an), dazu Titel, reihe (Serie oder Interpret), album (Staffel oder Album), dauer und stelle in Sekunden. bild wechselt mit dem Bild, die App holt es mit der Nachricht bild. Die Tasten nehmen true, spulen Prozent",
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "required": ["status"],
+      "properties": {
+        "status": {
+          "$ref": "#/$defs/teil",
+          "type": "object",
+          "properties": { "typ": { "enum": ["string", "boolean"] }, "recht": { "const": "lesen" } }
+        },
+        "titel": {
+          "$ref": "#/$defs/teil",
+          "type": "object",
+          "properties": { "typ": { "const": "string" }, "recht": { "const": "lesen" } }
+        },
+        "reihe": {
+          "$ref": "#/$defs/teil",
+          "type": "object",
+          "properties": { "typ": { "const": "string" }, "recht": { "const": "lesen" } }
+        },
+        "album": {
+          "$ref": "#/$defs/teil",
+          "type": "object",
+          "properties": { "typ": { "const": "string" }, "recht": { "const": "lesen" } }
+        },
+        "bild": {
+          "$ref": "#/$defs/teil",
+          "type": "object",
+          "properties": { "typ": { "const": "string" }, "recht": { "const": "lesen" } }
+        },
+        "dauer": {
+          "$ref": "#/$defs/teil",
+          "type": "object",
+          "properties": { "typ": { "const": "number" }, "recht": { "const": "lesen" } }
+        },
+        "stelle": {
+          "$ref": "#/$defs/teil",
+          "type": "object",
+          "properties": { "typ": { "const": "number" }, "recht": { "const": "lesen" } }
+        },
+        "spulen": {
+          "$ref": "#/$defs/teil",
+          "type": "object",
+          "required": ["min", "max"],
+          "properties": { "typ": { "const": "number" }, "min": { "type": "number" }, "max": { "type": "number" } }
+        },
+        "abspielen": {
+          "$ref": "#/$defs/teil",
+          "type": "object",
+          "properties": { "typ": { "const": "boolean" } }
+        },
+        "pause": {
+          "$ref": "#/$defs/teil",
+          "type": "object",
+          "properties": { "typ": { "const": "boolean" } }
+        },
+        "vor": {
+          "$ref": "#/$defs/teil",
+          "type": "object",
+          "properties": { "typ": { "const": "boolean" } }
+        },
+        "zurueck": {
+          "$ref": "#/$defs/teil",
+          "type": "object",
+          "properties": { "typ": { "const": "boolean" } }
+        },
+        "schnellvor": {
+          "$ref": "#/$defs/teil",
+          "type": "object",
+          "properties": { "typ": { "const": "boolean" } }
+        },
+        "schnellzurueck": {
+          "$ref": "#/$defs/teil",
+          "type": "object",
+          "properties": { "typ": { "const": "boolean" } }
+        },
+        "lautstaerke": {
+          "$ref": "#/$defs/teil",
+          "type": "object",
+          "required": ["min", "max"],
+          "properties": { "typ": { "const": "number" }, "min": { "type": "number" }, "max": { "type": "number" } }
+        }
+      }
+    },
     "karte": {
       "description": "Fertige Karte aus dem Adapter; nur Teile, deren Datenpunkt vorhanden ist und passt",
       "type": "object",
@@ -137,12 +229,26 @@
       "properties": {
         "id": { "$ref": "gemeinsam.schema.json#/$defs/kennung" },
         "name": { "type": "string", "maxLength": 200 },
-        "typ": { "enum": ["lampe", "schalter", "messwert", "thermostat"] },
+        "typ": { "enum": ["lampe", "schalter", "messwert", "thermostat", "medien"] },
         "raum": {
           "description": "ID aus raeume; fehlt bei einer Karte ohne Raum",
           "$ref": "gemeinsam.schema.json#/$defs/objektId"
         },
-        "teile": { "type": "object" }
+        "teile": { "type": "object" },
+        "erreichbar": {
+          "description": "Nur ab Protokollversion 8: Datenpunkt, der sagt, ob das Gerät erreichbar ist; es ist erreichbar, solange er gut ist. Die App darf ihn abonnieren",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "gut"],
+          "properties": {
+            "id": { "$ref": "gemeinsam.schema.json#/$defs/objektId" },
+            "gut": { "oneOf": [{ "type": "boolean" }, { "type": "string", "minLength": 1, "maxLength": 40 }] }
+          }
+        },
+        "geradeAn": {
+          "description": "Nur ab Protokollversion 9, bei Lampe und Schalter: false, wenn die Karte nicht unter „Gerade an“ zählt, auch wenn das Gerät läuft; fehlt sonst",
+          "type": "boolean"
+        }
       },
       "oneOf": [
         { "type": "object", "properties": { "typ": { "const": "lampe" }, "teile": { "$ref": "#/$defs/lampenteile" } } },
@@ -166,6 +272,10 @@
             "typ": { "const": "thermostat" },
             "teile": { "$ref": "#/$defs/thermostatteile" }
           }
+        },
+        {
+          "type": "object",
+          "properties": { "typ": { "const": "medien" }, "teile": { "$ref": "#/$defs/medienteile" } }
         }
       ]
     },
@@ -194,6 +304,19 @@
         "kurz": { "type": "string", "minLength": 1, "maxLength": 8 }
       }
     },
+    "zone": {
+      "description": "Ein Kreis um den Mittelpunkt; Breite und Länge in Grad (WGS 84), Radius in Metern",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "breite", "laenge", "radius"],
+      "properties": {
+        "id": { "$ref": "gemeinsam.schema.json#/$defs/zonenId" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "breite": { "type": "number", "minimum": -90, "maximum": 90 },
+        "laenge": { "type": "number", "minimum": -180, "maximum": 180 },
+        "radius": { "type": "integer", "minimum": 100, "maximum": 10000 }
+      }
+    },
     "rechteInhalt": {
       "type": "object",
       "required": ["profil", "raeume", "karten", "handydaten"],
@@ -212,15 +335,23 @@
         },
         "karten": { "type": "array", "maxItems": 500, "items": { "$ref": "#/$defs/karte" } },
         "handydaten": {
-          "description": "Was der Adapter von dieser App annimmt",
+          "description": "Was der Adapter von dieser App annimmt; zonen und standort ab Protokollversion 7 und dort immer",
           "type": "object",
           "additionalProperties": false,
           "required": ["akku", "anruf", "benachrichtigung"],
           "properties": {
             "akku": { "type": "boolean" },
             "anruf": { "type": "boolean" },
-            "benachrichtigung": { "type": "boolean" }
+            "benachrichtigung": { "type": "boolean" },
+            "zonen": { "type": "boolean" },
+            "standort": { "type": "boolean" }
           }
+        },
+        "zonen": {
+          "description": "Ab Protokollversion 7 und dort immer: die Zonen, die die App erkennen soll, nach Namen. Leer, wenn Zonen für sie aus sind; dann löscht die App ihre Zonen und fragt keinen Standort mehr dafür",
+          "type": "array",
+          "maxItems": 20,
+          "items": { "$ref": "#/$defs/zone" }
         },
         "fern": {
           "description": "Ab Protokollversion 6, nur für Apps mit Fernzugang: Vermittler, Schlüssel der App dort und die Lebenszeichen auf diesem Weg (Ping des Adapters alle pingS Sekunden, tot nach totS ohne Ping). Fehlt es, löscht die App, was sie dazu gespeichert hat",
@@ -233,6 +364,28 @@
             "pingS": { "type": "integer", "minimum": 15, "maximum": 3600 },
             "totS": { "type": "integer", "minimum": 45, "maximum": 7200 }
           }
+        },
+        "wetter": {
+          "description": "Nur ab Protokollversion 10: Wetterlage draußen und ob es Tag ist; fehlt, wenn der Adapter kein aktuelles Wetter kennt",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["himmel", "tag"],
+          "properties": {
+            "himmel": {
+              "enum": ["klar", "heiter", "bewoelkt", "nebel", "wind", "regen", "schneeregen", "schnee", "hagel", "gewitter"]
+            },
+            "tag": { "type": "boolean" }
+          }
+        },
+        "darstellung": {
+          "description": "Nur ab Protokollversion 12 und nur für Fernseher, dort immer: Farben der App und ob sie hell, dunkel oder je nach Tageslicht erscheint",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["thema", "helligkeit"],
+          "properties": {
+            "thema": { "enum": ["mitternacht", "kupfer", "neon", "spektrum"] },
+            "helligkeit": { "enum": ["dunkel", "hell", "auto"] }
+          }
         }
       }
     },
@@ -243,7 +396,11 @@
       "properties": {
         "val": { "$ref": "gemeinsam.schema.json#/$defs/wert" },
         "ack": { "type": "boolean" },
-        "ts": { "$ref": "gemeinsam.schema.json#/$defs/zeitstempel" }
+        "ts": { "$ref": "gemeinsam.schema.json#/$defs/zeitstempel" },
+        "seit": {
+          "description": "Nur ab Protokollversion 8: seit wann der Wert so ist (lc); fehlt, wenn ioBroker es nicht weiß",
+          "$ref": "gemeinsam.schema.json#/$defs/zeitstempel"
+        }
       }
     },
     "zustaende": {
@@ -269,8 +426,19 @@
         }
       }
     },
+    "kopplung": {
+      "description": "Ab Protokollversion 12, Antwort auf anfrage: die Zufallszahl des Adapters",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["t", "adapter", "n"],
+      "properties": {
+        "t": { "const": "kopplung" },
+        "adapter": { "$ref": "gemeinsam.schema.json#/$defs/adapterId" },
+        "n": { "$ref": "gemeinsam.schema.json#/$defs/zufallszahl" }
+      }
+    },
     "gekoppelt": {
-      "description": "Antwort auf koppeln nach Bestätigung im Admin; danach folgt willkommen in derselben Verbindung",
+      "description": "Antwort auf koppeln oder aufdecken nach Bestätigung im Admin; danach folgt willkommen in derselben Verbindung",
       "type": "object",
       "additionalProperties": false,
       "required": ["t", "app", "zugang"],
@@ -317,6 +485,17 @@
         "n": { "$ref": "gemeinsam.schema.json#/$defs/nummer" },
         "ok": { "type": "boolean" },
         "fehler": { "$ref": "gemeinsam.schema.json#/$defs/fehlercode" }
+      }
+    },
+    "bild": {
+      "description": "Nur ab Protokollversion 11, Antwort auf bild: JPEG, PNG oder WebP in base64; ohne daten gibt es keines",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["t", "n"],
+      "properties": {
+        "t": { "const": "bild" },
+        "n": { "$ref": "gemeinsam.schema.json#/$defs/nummer" },
+        "daten": { "type": "string", "minLength": 4, "maxLength": 524288, "pattern": "^[A-Za-z0-9+/]+={0,2}$" }
       }
     },
     "hinweis": {

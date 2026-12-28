@@ -9,8 +9,8 @@ import {
     neuesGeheimnis,
     passtZuHash,
     sha256,
-} from './kodierung';
-import { erstellePruefer } from './schema';
+} from '../basis/kodierung';
+import { erstellePruefer } from '../basis/schema';
 
 const format = (name: string): ((daten: unknown) => string[]) =>
     erstellePruefer({ $ref: `${gemeinsam.$id}#/$defs/${name}` }, [gemeinsam]);

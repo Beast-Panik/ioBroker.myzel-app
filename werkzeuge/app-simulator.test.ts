@@ -6,13 +6,13 @@ import { PassThrough } from 'node:stream';
 import { NAMESPACE, Speicherablage, Speicherquelle } from '../test/speicher';
 import { type Server, starteServer } from '../src/app/server';
 import type { Protokoll } from '../src/basis/grenzen';
-import { qrInhalt } from '../src/basis/kopplung';
+import { qrInhalt } from '../src/app/kopplungslink';
 import { neueAdapterId, neuerZugang } from '../src/basis/kodierung';
 import { erzeugeIdentitaet, fingerabdruck } from '../src/basis/zertifikat';
 import { liesQr, simuliere, woerter, zerlegeAdresse } from './app-simulator';
 
 const adapterId = neueAdapterId();
-const identitaet = erzeugeIdentitaet(adapterId);
+const identitaet = erzeugeIdentitaet('myzel-app', adapterId);
 const fp = fingerabdruck(identitaet.zertifikat);
 const pause = (ms: number): Promise<void> => new Promise(r => setTimeout(r, ms));
 
@@ -147,7 +147,7 @@ describe('App-Simulator gegen den Server', function () {
         const qr = qrInhalt({ adapterId, fingerabdruck: fp, geheimnis, adressen: [adresse] });
         const kopplung = starte(['koppeln', qr, '--datei', datei, '--name', 'Tablet Flur']);
         const anfrage = await server.kopplung.warte(3000);
-        expect(anfrage?.name).to.equal('Tablet Flur');
+        expect(anfrage?.nachricht.name).to.equal('Tablet Flur');
         const appId = await server.dienst.kopplungAnnehmen(anfrage!, 'familie');
         await bis(() => kopplung.aus.some(z => z.startsWith('< {"t":"willkommen"')));
         kopplung.ein.write('akku 57\n');
@@ -158,16 +158,23 @@ describe('App-Simulator gegen den Server', function () {
         const gespeichert = JSON.parse(readFileSync(datei, 'utf8'));
         expect(gespeichert).to.include({ adapterId, fingerabdruck: fp, app: appId });
         expect(gespeichert.adressen).to.deep.equal([adresse]);
-        expect(statSync(datei).mode & 0o777).to.equal(0o600);
+        // Windows kennt diese Rechte nicht, dort meldet Node immer 666
+        if (process.platform !== 'win32') {
+            expect(statSync(datei).mode & 0o777).to.equal(0o600);
+        }
         const ausgabe = kopplung.aus.join('\n');
         expect(ausgabe).to.not.contain(gespeichert.zugang);
         expect(ausgabe).to.not.contain(geheimnis);
 
         const sitzung = starte(['verbinden', '--datei', datei, '--bestaetigen']);
         await bis(() => sitzung.aus.some(z => z.startsWith('< {"t":"willkommen"')));
-        sitzung.ein.write('abo zigbee.0.lampe.state\nsetze zigbee.0.lampe.state true\nsetze\n');
+        sitzung.ein.write('abo zigbee.0.lampe.state\nsetze zigbee.0.lampe.state true\nsetze\nzone Zuhause rein\n');
         await bis(() => sitzung.aus.some(z => z.startsWith('< {"t":"quittung"')));
-        expect(sitzung.aus.filter(z => z.startsWith('! nicht gesendet'))).to.have.length(1);
+        expect(sitzung.aus.filter(z => z.startsWith('! nicht gesendet'))).to.have.length(2);
+        // Protokoll 7: Zonen und Standort gehen hinaus, der Adapter lehnt sie ab, solange sie aus sind
+        sitzung.ein.write('zone zuhause rein\nzonenstand aus hintergrund\nstandort 50.9413 6.9583 12\n');
+        await bis(() => sitzung.aus.filter(z => z.includes('"code":"aus"')).length === 3);
+        expect(sitzung.aus.filter(z => /^> \{"t":"(zone|zonenstand|standort)"/.test(z))).to.have.length(3);
         expect(sitzung.aus.some(z => z.startsWith('< {"t":"werte"'))).to.equal(true);
         const state = ablage.skript(appId!, 'hinweis.senden', 'Paket ist da');
         server.geaendert(`${NAMESPACE}.apps.${appId}.hinweis.senden`, state);
@@ -179,7 +186,7 @@ describe('App-Simulator gegen den Server', function () {
 
     it('falscher Fingerabdruck: bricht im Handshake ab, der Zugang erreicht den Server nicht', async () => {
         const datei = join(ordner, 'falsch.local.json');
-        const anderer = fingerabdruck(erzeugeIdentitaet(neueAdapterId()).zertifikat);
+        const anderer = fingerabdruck(erzeugeIdentitaet('myzel-app', neueAdapterId()).zertifikat);
         writeFileSync(
             datei,
             JSON.stringify({

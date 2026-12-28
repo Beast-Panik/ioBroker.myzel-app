@@ -1,0 +1,119 @@
+<!doctype html>
+<html>
+    <head>
+        <meta charset="utf-8" />
+        <meta
+            name="viewport"
+            content="width=device-width, initial-scale=1"
+        />
+        <title>Koppeln</title>
+        <link
+            rel="stylesheet"
+            href="seite.css"
+        />
+        <!-- Verbindung zu ioBroker, wie sie der Admin selbst ausliefert -->
+        <script src="../../lib/js/socket.io.js"></script>
+        <script
+            type="module"
+            src="koppeln.js"
+        ></script>
+    </head>
+    <body class="koppeln">
+        <!-- Alle Schritte liegen übereinander auf derselben Fläche, sichtbar ist einer. -->
+        <main>
+            <section
+                class="schritt"
+                id="code"
+                hidden
+            >
+                <p id="scannen"></p>
+                <svg
+                    class="qr"
+                    id="qr"
+                    role="img"
+                    shape-rendering="crispEdges"
+                >
+                    <path id="qrPfad" />
+                </svg>
+                <p class="warten">
+                    <span class="punkt"></span>
+                    <span id="warten"></span>
+                </p>
+                <p
+                    class="erklaerung"
+                    id="gueltig"
+                ></p>
+            </section>
+
+            <form
+                class="schritt"
+                id="anfrage"
+                hidden
+            >
+                <span
+                    class="symbol gross"
+                    id="handy"
+                ></span>
+                <h2
+                    id="anfrageTitel"
+                    tabindex="-1"
+                ></h2>
+                <p
+                    class="erklaerung"
+                    id="anfrageVon"
+                ></p>
+                <label class="feld">
+                    <span id="profilLabel"></span>
+                    <select id="profil"></select>
+                </label>
+                <p
+                    class="erklaerung profilhinweis"
+                    id="profilHinweis"
+                ></p>
+                <div class="knoepfe">
+                    <button
+                        type="button"
+                        class="knopf"
+                        id="ablehnen"
+                    ></button>
+                    <button
+                        type="submit"
+                        class="knopf haupt"
+                        id="annehmen"
+                    ></button>
+                </div>
+            </form>
+
+            <section
+                class="schritt"
+                id="ende"
+                hidden
+            >
+                <span
+                    class="symbol gross"
+                    id="endeSymbol"
+                ></span>
+                <h2
+                    id="endeTitel"
+                    tabindex="-1"
+                ></h2>
+                <p
+                    class="erklaerung"
+                    id="endeText"
+                ></p>
+                <div class="knoepfe">
+                    <button
+                        type="button"
+                        class="knopf haupt"
+                        id="neu"
+                    ></button>
+                </div>
+            </section>
+        </main>
+        <p
+            class="meldung"
+            id="meldung"
+            role="status"
+        ></p>
+    </body>
+</html>

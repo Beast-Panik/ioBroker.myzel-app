@@ -8,6 +8,7 @@ import {
     KARTEN_HOECHSTENS,
     type Karte,
     type Kartenmaengel,
+    KANN_LAUFEN,
     type Kartentyp,
     NAME_LAENGE,
     alsKarte,
@@ -46,7 +47,13 @@ export interface Kartenstand {
     // Je Typ seine Teile mit passenden Datenpunkttypen, wie sie der Adapter prüft
     arten: Record<
         Kartentyp,
-        { teile: { teil: string; typen: readonly string[] }[]; pflicht: readonly string[]; bezeichnungen: boolean }
+        {
+            teile: { teil: string; typen: readonly string[] }[];
+            pflicht: readonly string[];
+            bezeichnungen: boolean;
+            // Kann unter „Gerade an“ stehen
+            laeuft: boolean;
+        }
     >;
     karten: Kartenzeile[];
     // Namen der Datenpunkte in den Karten, in der Systemsprache
@@ -72,6 +79,8 @@ export interface Treffer {
     name: string;
     typ: string;
     einheit?: string;
+    // „Klima · Küche“, wenn der Datenpunkt schon in einer Messwertkarte steht
+    karte?: string;
 }
 
 const ARTEN = Object.fromEntries(
@@ -83,6 +92,7 @@ const ARTEN = Object.fromEntries(
                 teile: Object.entries(art.teile).map(([teil, t]) => ({ teil, typen: t.typen })),
                 pflicht: art.pflicht,
                 bezeichnungen: art.bezeichnungen === true,
+                laeuft: KANN_LAUFEN.includes(typ),
             },
         ];
     }),
@@ -118,6 +128,8 @@ function bereinigt(roh: unknown): unknown {
         raum: typeof r.raum === 'string' ? r.raum : '',
         teile,
         ...(Object.keys(bezeichnungen).length > 0 ? { bezeichnungen } : {}),
+        // Nur die Ausnahme steht im Objekt.
+        ...(r.geradeAn === false && KANN_LAUFEN.includes(r.typ as Kartentyp) ? { geradeAn: false } : {}),
     };
 }
 
@@ -305,6 +317,7 @@ export class Kartenseite {
             raum: k.raum,
             teile: { ...k.teile },
             ...(k.bezeichnungen ? { bezeichnungen: { ...k.bezeichnungen } } : {}),
+            ...(k.geradeAn === false ? { geradeAn: false } : {}),
             maengel: maengelDerKarte(k, dp => katalog.datenpunkt(dp)),
         }));
         return {
@@ -319,6 +332,20 @@ export class Kartenseite {
     }
 
     // Jedes Wort muss in ID oder Name stehen; nur Datenpunkte, deren Typ zum Teil passt, nie unter system
+    // Je Datenpunkt einer Messwertkarte ihr Name mit Raum: An der Kennung eines Funkfühlers erkennt ihn niemand
+    private messkarten(katalog: Katalog): Map<string, string> {
+        const raeume = new Map(raeumeFuerSeiten(katalog).map(r => [r.id, r.name]));
+        return new Map(
+            katalog
+                .karten()
+                .filter(([, k]) => k.typ === 'messwert')
+                .flatMap(([, k]) => {
+                    const text = [k.name, k.raum && raeume.get(k.raum)].filter(Boolean).join(' · ');
+                    return Object.values(k.teile).map((id): [string, string] => [id, text]);
+                }),
+        );
+    }
+
     private suche(katalog: Katalog, n: Record<string, unknown>): { treffer: Treffer[]; mehr: boolean } {
         const art = KARTENARTEN[n.typ as Kartentyp]?.teile[String(n.teil)] as
             (typeof KARTENARTEN)[Kartentyp]['teile'][string] | undefined;
@@ -330,18 +357,29 @@ export class Kartenseite {
             .split(/\s+/)
             .filter(Boolean)
             .slice(0, 8);
+        const messkarten = this.messkarten(katalog);
         const treffer: Treffer[] = [];
         for (const [id, m] of katalog.alleDatenpunkte()) {
             if (!art.typen.includes(m.type as 'boolean') || liegtUnter(id, 'system')) {
                 continue;
             }
             const name = typeof m.name === 'string' ? m.name : id;
-            const heu = `${id}\n${name}`.toLowerCase();
+            const karte = messkarten.get(id);
+            const heu = `${id}\n${name}\n${karte ?? ''}`.toLowerCase();
             if (woerter.every(w => heu.includes(w))) {
-                treffer.push({ id, name, typ: m.type!, ...(typeof m.unit === 'string' ? { einheit: m.unit } : {}) });
+                treffer.push({
+                    id,
+                    name,
+                    typ: m.type!,
+                    ...(typeof m.unit === 'string' ? { einheit: m.unit } : {}),
+                    ...(karte ? { karte } : {}),
+                });
             }
         }
-        treffer.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+        // Für das Ist einer Heizung zuerst die Fühler, die es schon als Karte gibt
+        const rang = (t: Treffer): number =>
+            n.teil === 'ist' && t.karte && t.einheit?.replace(/\s/g, '') === '°C' ? 0 : 1;
+        treffer.sort((a, b) => rang(a) - rang(b) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
         return { treffer: treffer.slice(0, TREFFER), mehr: treffer.length > TREFFER };
     }
 }

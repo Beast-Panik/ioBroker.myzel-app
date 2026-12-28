@@ -16,7 +16,6 @@ export default [
             'dist',
             'admin/words.js',
             'admin/admin.d.ts',
-            'admin/blockly.js',
             '**/adapter-config.d.ts',
             'widgets/**/*.js'
         ],
@@ -36,6 +35,7 @@ export default [
                 getSelection: 'readonly',
                 CSS: 'readonly',
                 setTimeout: 'readonly',
+                setInterval: 'readonly',
                 clearTimeout: 'readonly',
                 URLSearchParams: 'readonly',
                 io: 'readonly',

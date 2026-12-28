@@ -33,6 +33,10 @@ describe('Werte', () => {
             ts: 1793720000000,
         });
         expect(alsZustand({ val: 1, ts: 0 } as ioBroker.State)).to.deep.equal({ val: 1, ack: false, ts: 0 });
+        const state = { val: 1, ack: true, ts: 5, lc: 3.4 } as ioBroker.State;
+        expect(alsZustand(state)).to.not.have.property('seit');
+        expect(alsZustand(state, true)).to.deep.equal({ val: 1, ack: true, ts: 5, seit: 3 });
+        expect(alsZustand({ ...state, lc: 0 }, true)).to.not.have.property('seit');
         expect(alsZustand(null)).to.equal(null);
         expect(alsZustand(undefined)).to.equal(null);
     });
@@ -142,7 +146,17 @@ describe('Werteversand', () => {
         } as unknown as Verbindung;
         const stelle = new Abostelle(quelle);
         return {
-            werte: new Werteversand({ appId: 'x', verbindung, stelle, quelle, rechte, log: still, teilBytes: 200 }),
+            werte: new Werteversand({
+                appId: 'x',
+                verbindung,
+                stelle,
+                quelle,
+                schreibe: (id, val, c) => quelle.schreibe(id, val, c),
+                rechte,
+                log: still,
+                teilBytes: 200,
+                mitSeit: false,
+            }),
             stelle,
             gesendet,
         };

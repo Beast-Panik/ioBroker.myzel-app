@@ -38,14 +38,16 @@ function alsWert(val) {
   const text = typeof val === "string" ? val : val === void 0 ? void 0 : JSON.stringify(val);
   return text !== void 0 && text.length <= TEXT_HOECHSTENS ? text : null;
 }
-function alsZustand(state) {
+const zeit = (t) => typeof t === "number" && Number.isFinite(t) && t > 0 ? Math.round(t) : 0;
+function alsZustand(state, mitSeit = false) {
   if (!state) {
     return null;
   }
   return {
     val: alsWert(state.val),
     ack: state.ack === true,
-    ts: Number.isFinite(state.ts) && state.ts > 0 ? Math.round(state.ts) : 0
+    ts: zeit(state.ts),
+    ...mitSeit && zeit(state.lc) > 0 ? { seit: zeit(state.lc) } : {}
   };
 }
 const JSON_TYPEN = /* @__PURE__ */ new Set(["json", "array", "object"]);
@@ -209,7 +211,7 @@ class Werteversand {
         ablehnen(fehler.code, fehler.grund);
         return;
       }
-      await this.o.quelle.schreibe(id, val, `App ${this.o.appId}`);
+      await this.o.schreibe(id, val, `App ${this.o.appId}`);
     } catch {
       this.o.log.warn(`App ${this.o.appId}: setze ${id} fehlgeschlagen`);
       v.sende({ t: "quittung", n, ok: false, fehler: "intern" });
@@ -222,7 +224,7 @@ class Werteversand {
     if (this.beendet || !this.erlaubt(id)) {
       return;
     }
-    this.offen.set(id, alsZustand(state));
+    this.offen.set(id, alsZustand(state, this.o.mitSeit));
     (_a = this.sammeln) != null ? _a : this.sammeln = setTimeout(() => {
       this.nacheinander(() => this.versende()).catch(
         (fehler) => this.o.log.error(`App ${this.o.appId}, aenderung: ${fehler.message}`)
@@ -267,7 +269,7 @@ class Werteversand {
     const neu = new Set(ids.filter((id) => this.rechte_.recht(id)));
     await this.ersetze(neu);
     const states = await this.o.quelle.lies([...neu]);
-    const werte = [...neu].filter((i) => this.erlaubt(i)).map((id) => [id, alsZustand(states[id])]);
+    const werte = [...neu].filter((i) => this.erlaubt(i)).map((id) => [id, alsZustand(states[id], this.o.mitSeit)]);
     await this.sendeInTeilen("werte", werte);
   }
   async versende() {

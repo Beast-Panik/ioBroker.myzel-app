@@ -44,7 +44,8 @@ const ARTEN = Object.fromEntries(
       {
         teile: Object.entries(art.teile).map(([teil, t]) => ({ teil, typen: t.typen })),
         pflicht: art.pflicht,
-        bezeichnungen: art.bezeichnungen === true
+        bezeichnungen: art.bezeichnungen === true,
+        laeuft: import_rechte.KANN_LAUFEN.includes(typ)
       }
     ];
   })
@@ -73,7 +74,9 @@ function bereinigt(roh) {
     typ: r.typ,
     raum: typeof r.raum === "string" ? r.raum : "",
     teile,
-    ...Object.keys(bezeichnungen).length > 0 ? { bezeichnungen } : {}
+    ...Object.keys(bezeichnungen).length > 0 ? { bezeichnungen } : {},
+    // Nur die Ausnahme steht im Objekt.
+    ...r.geradeAn === false && import_rechte.KANN_LAUFEN.includes(r.typ) ? { geradeAn: false } : {}
   };
 }
 class Kartenseite {
@@ -238,6 +241,7 @@ class Kartenseite {
       raum: k.raum,
       teile: { ...k.teile },
       ...k.bezeichnungen ? { bezeichnungen: { ...k.bezeichnungen } } : {},
+      ...k.geradeAn === false ? { geradeAn: false } : {},
       maengel: (0, import_rechte.maengelDerKarte)(k, (dp) => katalog.datenpunkt(dp))
     }));
     return {
@@ -251,6 +255,16 @@ class Kartenseite {
     };
   }
   // Jedes Wort muss in ID oder Name stehen; nur Datenpunkte, deren Typ zum Teil passt, nie unter system
+  // Je Datenpunkt einer Messwertkarte ihr Name mit Raum: An der Kennung eines Funkfühlers erkennt ihn niemand
+  messkarten(katalog) {
+    const raeume = new Map((0, import_eintraege.raeumeFuerSeiten)(katalog).map((r) => [r.id, r.name]));
+    return new Map(
+      katalog.karten().filter(([, k]) => k.typ === "messwert").flatMap(([, k]) => {
+        const text = [k.name, k.raum && raeume.get(k.raum)].filter(Boolean).join(" \xB7 ");
+        return Object.values(k.teile).map((id) => [id, text]);
+      })
+    );
+  }
   suche(katalog, n) {
     var _a;
     const art = (_a = import_rechte.KARTENARTEN[n.typ]) == null ? void 0 : _a.teile[String(n.teil)];
@@ -258,19 +272,32 @@ class Kartenseite {
       return { treffer: [], mehr: false };
     }
     const woerter = (typeof n.suche === "string" ? n.suche : "").toLowerCase().split(/\s+/).filter(Boolean).slice(0, 8);
+    const messkarten = this.messkarten(katalog);
     const treffer = [];
     for (const [id, m] of katalog.alleDatenpunkte()) {
       if (!art.typen.includes(m.type) || (0, import_rechte.liegtUnter)(id, "system")) {
         continue;
       }
       const name = typeof m.name === "string" ? m.name : id;
+      const karte = messkarten.get(id);
       const heu = `${id}
-${name}`.toLowerCase();
+${name}
+${karte != null ? karte : ""}`.toLowerCase();
       if (woerter.every((w) => heu.includes(w))) {
-        treffer.push({ id, name, typ: m.type, ...typeof m.unit === "string" ? { einheit: m.unit } : {} });
+        treffer.push({
+          id,
+          name,
+          typ: m.type,
+          ...typeof m.unit === "string" ? { einheit: m.unit } : {},
+          ...karte ? { karte } : {}
+        });
       }
     }
-    treffer.sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+    const rang = (t) => {
+      var _a2;
+      return n.teil === "ist" && t.karte && ((_a2 = t.einheit) == null ? void 0 : _a2.replace(/\s/g, "")) === "\xB0C" ? 0 : 1;
+    };
+    treffer.sort((a, b) => rang(a) - rang(b) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
     return { treffer: treffer.slice(0, TREFFER), mehr: treffer.length > TREFFER };
   }
 }

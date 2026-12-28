@@ -7,7 +7,8 @@ import type { Profil } from '../src/app/rechte';
 import { type Server, starteServer } from '../src/app/server';
 import { adapterSchluessel, neuesFerngeheimnis, vermittlerHash } from '../src/basis/fernschluessel';
 import { GRENZEN, type Protokoll } from '../src/basis/grenzen';
-import { type Kopplungsanfrage, qrInhalt } from '../src/basis/kopplung';
+import type { Kopplungsanfrage } from '../src/app/anmeldetypen';
+import { qrInhalt } from '../src/app/kopplungslink';
 import { neueAdapterId } from '../src/basis/kodierung';
 import { erzeugeIdentitaet, fingerabdruck } from '../src/basis/zertifikat';
 import { NAMESPACE, Speicherablage, Speicherquelle } from '../test/speicher';
@@ -62,7 +63,7 @@ async function main(): Promise<void> {
         .profil('familie', familie);
     const ablage = new Speicherablage(quelle);
     const adapterId = neueAdapterId();
-    const identitaet = erzeugeIdentitaet(adapterId);
+    const identitaet = erzeugeIdentitaet('myzel-app', adapterId);
     // Mit GEGENPROBE_FERN=1 der Nachbau des Vermittlers hinter TLS wie NPM Plus (KONZEPT-FERNZUGANG.md, Abschnitt 14).
     // Braucht openssl; ohne steht in der Bereitmeldung kein vermittler.
     const ferngeheimnis = neuesFerngeheimnis();
@@ -127,7 +128,7 @@ async function main(): Promise<void> {
         },
         warte: async b => {
             anfrage = await server.kopplung.warte(b.ms ?? 5000);
-            return anfrage ? { name: anfrage.name, geraet: anfrage.geraet } : { name: null };
+            return anfrage ? { name: anfrage.nachricht.name, geraet: anfrage.nachricht.geraet } : { name: null };
         },
         annehmen: async b => ({
             app: anfrage && (await server.dienst.kopplungAnnehmen(anfrage, b.profil ?? 'familie')),
@@ -137,6 +138,19 @@ async function main(): Promise<void> {
                 server.kopplung.ablehnen(anfrage);
             }
             return {};
+        },
+        // Kopplung mit Code: das Fenster im Admin auf und zu, dann der eingegebene Code
+        fenster: b => {
+            if (b.auf) {
+                server.codekopplung.oeffne();
+            } else {
+                server.codekopplung.schliesse();
+            }
+            return {};
+        },
+        code: async b => {
+            const a = server.codekopplung.pruefe(b.code);
+            return { app: a ? await server.dienst.fernseherAnnehmen(a, b.profil ?? 'familie') : null };
         },
         abbrechen: () => {
             server.kopplung.brichAb();
@@ -156,9 +170,19 @@ async function main(): Promise<void> {
             return {};
         },
         handydaten: async b => {
-            await ablage.aendere(b.app, { handydaten: b.handydaten });
+            await ablage.aendere(b.app, { handydaten: b.handydaten, ...(b.zonenwahl && { zonenwahl: b.zonenwahl }) });
             return {};
         },
+        // Eine Zone im Reiter anlegen, ändern oder mit zone null löschen
+        zone: b => {
+            quelle.zone(b.id, b.zone ?? null);
+            return {};
+        },
+        // Datenpunkte unter zonen und die Vorschläge für Mittelpunkte
+        appzonen: b => ({
+            zonen: Object.fromEntries(ablage.zonen_.get(b.app) ?? []),
+            vorschlaege: server.dienst.mittelpunktvorschlaege(),
+        }),
         // Freigabe des Fernzugangs, wie im Reiter; wartet, bis der Vermittler die Liste hat
         fern: async b => {
             await ablage.aendere(b.app, { fern: b.an });
@@ -183,6 +207,18 @@ async function main(): Promise<void> {
         },
         entfernen: async b => {
             await server.dienst.entferne(b.app);
+            return {};
+        },
+        // Wie ein fehlerhaftes object set: Das Objekt der App ist da, aber nicht lesbar, bis heilen
+        beschaedigen: b => {
+            const objekt = { type: 'device', native: { ...ablage.apps.get(b.app), handydaten: 'kaputt' } };
+            ablage.beschaedigt_.set(b.app, objekt);
+            quelle.objekt_(`${NAMESPACE}.apps.${b.app}`, objekt);
+            return {};
+        },
+        heilen: b => {
+            ablage.beschaedigt_.delete(b.app);
+            quelle.app(b.app, ablage.apps.get(b.app));
             return {};
         },
         hinweis: b => {

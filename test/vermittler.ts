@@ -187,7 +187,7 @@ function programm(): Promise<string | undefined> {
         }
         const ordner = mkdtempSync(path.join(tmpdir(), 'myzel-vermittler-'));
         process.once('exit', () => rmSync(ordner, { recursive: true, force: true }));
-        const ziel = path.join(ordner, 'vermittler');
+        const ziel = path.join(ordner, process.platform === 'win32' ? 'vermittler.exe' : 'vermittler');
         try {
             await ausfuehren('go', ['build', '-o', ziel, '.'], { cwd: QUELLE, timeout: 120_000 });
         } catch {
@@ -213,7 +213,12 @@ export async function echterVermittler(zeile: string): Promise<Vermittler | unde
     }
     const port = await freierPort();
     const prozess: ChildProcess = spawn(datei, [], {
-        env: { MYZEL_ADAPTER: zeile, MYZEL_ADRESSE: `127.0.0.1:${port}` },
+        // SYSTEMROOT braucht Windows für Netzverbindungen
+        env: {
+            MYZEL_ADAPTER: zeile,
+            MYZEL_ADRESSE: `127.0.0.1:${port}`,
+            ...(process.platform === 'win32' ? { SYSTEMROOT: process.env.SYSTEMROOT } : {}),
+        },
         stdio: 'ignore',
     });
     const adresse = `http://127.0.0.1:${port}`;

@@ -49,6 +49,49 @@ const ZUORDNUNG: Partial<Record<Types, Zuordnung>> = {
     [Types.airQuality]: { typ: 'messwert', werte: ['AQI', 'CO2', 'PM25', 'PM10', 'TVOC', 'ACTUAL', 'HUMIDITY'] },
     [Types.electricity]: { typ: 'messwert', werte: ['ELECTRIC_POWER', 'CONSUMPTION', 'CURRENT', 'VOLTAGE'] },
 };
+
+// Der Erkenner führt Abspielgeräte nach Rollen zusammen, die weder Emby noch Alexa vollständig tragen. Deshalb nach den
+// festen Namen dieser Adapter: Status als Anker, abspielen muss es daneben geben.
+const MEDIEN: { adapter: string; teile: Record<string, string> }[] = [
+    {
+        adapter: 'emby',
+        teile: {
+            status: 'media.state',
+            titel: 'media.title',
+            reihe: 'media.seriesName',
+            album: 'media.seasonName',
+            bild: 'posters.main',
+            dauer: 'media.duration',
+            stelle: 'media.elapsed',
+            spulen: 'command.seek',
+            abspielen: 'command.play',
+            pause: 'command.pause',
+            vor: 'command.next',
+            zurueck: 'command.previous',
+            lautstaerke: 'command.volume',
+        },
+    },
+    {
+        adapter: 'alexa2',
+        teile: {
+            status: 'Player.currentState',
+            titel: 'Player.currentTitle',
+            reihe: 'Player.currentArtist',
+            album: 'Player.currentAlbum',
+            bild: 'Player.mainArtUrl',
+            dauer: 'Player.mediaLength',
+            stelle: 'Player.mediaProgress',
+            abspielen: 'Player.controlPlay',
+            pause: 'Player.controlPause',
+            vor: 'Player.controlNext',
+            zurueck: 'Player.controlPrevious',
+            schnellvor: 'Player.controlForward',
+            schnellzurueck: 'Player.controlRewind',
+            lautstaerke: 'Player.volume',
+        },
+    },
+];
+
 const ERKANNT = Object.keys(ZUORDNUNG) as Types[];
 const WERTE_HOECHSTENS = Object.keys(KARTENARTEN.messwert.teile).length;
 const alsWerte = (dps: string[]): Record<string, string> =>
@@ -98,6 +141,31 @@ function eltern(id: string): string[] {
 const geraetVon = (herkunft: string, objekte: Record<string, ioBroker.Object>): string | undefined =>
     [herkunft, ...eltern(herkunft)].find(x => objekte[x]?.type === 'device');
 
+function erkenneMedien(ids: string[], objekte: Record<string, ioBroker.Object>): Roh[] {
+    const ergebnis: Roh[] = [];
+    for (const { adapter, teile } of MEDIEN) {
+        for (const id of ids) {
+            if (!id.startsWith(`${adapter}.`) || !id.endsWith(`.${teile.status}`)) {
+                continue;
+            }
+            const herkunft = id.slice(0, -teile.status.length - 1);
+            const da = Object.entries(teile)
+                .map(([teil, name]): [string, string] => [teil, `${herkunft}.${name}`])
+                .filter(([, dp]) => objekte[dp]?.type === 'state');
+            if (da.some(([teil]) => teil === 'abspielen')) {
+                ergebnis.push({
+                    herkunft,
+                    typ: 'medien',
+                    teile: Object.fromEntries(da),
+                    art: Types.media,
+                    geraet: geraetVon(herkunft, objekte),
+                });
+            }
+        }
+    }
+    return ergebnis;
+}
+
 // Geräte in ioBroker, die eine Karte werden können, erkannt an Rollen und Aufbau mit `@iobroker/type-detector`. objekte
 // sind Datenpunkte, Kanäle, Geräte, Aufzählungen und Adapter. Gegen Datenpunkte und Karten geprüft wird erst in
 // vorschlaege(), damit das Ergebnis eine Weile gelten kann.
@@ -131,8 +199,8 @@ export function erkenneGeraete(
         ...ids.filter(id => nutzbar[id].type === 'state' && !eltern(id).some(e => istGeraet(nutzbar[e]))),
     ];
     const erkenner = new ChannelDetector();
-    const vergeben = new Set<string>();
-    const ergebnis: Roh[] = [];
+    const ergebnis: Roh[] = erkenneMedien(ids, nutzbar);
+    const vergeben = new Set(ergebnis.flatMap(e => Object.values(e.teile)));
     for (const id of reihe) {
         const gefunden =
             erkenner.detect({

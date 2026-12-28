@@ -1,0 +1,7 @@
+{
+  "version": 3,
+  "sources": ["../../src/app/darstellung.ts"],
+  "sourcesContent": ["// Wie die App auf einem Fernseher aussieht (design/tv-themes.html). Gew\u00E4hlt wird je Fernseher im Ger\u00E4temanager; die App\n// selbst hat daf\u00FCr keinen Schalter.\nexport const DARSTELLUNG_SEIT = 12;\n\nexport const THEMEN = ['mitternacht', 'kupfer', 'neon', 'spektrum'] as const;\n\n// auto: hell, solange es drau\u00DFen Tag ist\nexport const HELLIGKEITEN = ['dunkel', 'hell', 'auto'] as const;\n\nexport interface Darstellung {\n    thema: (typeof THEMEN)[number];\n    helligkeit: (typeof HELLIGKEITEN)[number];\n}\n\n// Fehlendes und Unbekanntes gilt als Voreinstellung: Ein verstelltes Aussehen macht keine App kaputt\nexport function alsDarstellung(roh: unknown): Darstellung {\n    const n = (typeof roh === 'object' && roh !== null ? roh : {}) as Record<string, unknown>;\n    return {\n        thema: THEMEN.find(t => t === n.thema) ?? 'mitternacht',\n        helligkeit: HELLIGKEITEN.find(h => h === n.helligkeit) ?? 'dunkel',\n    };\n}\n"],
+  "mappings": ";;;;;;;;;;;;;;;;;;AAAA;AAAA;AAAA;AAAA;AAAA;AAAA;AAAA;AAAA;AAEO,MAAM,mBAAmB;AAEzB,MAAM,SAAS,CAAC,eAAe,UAAU,QAAQ,UAAU;AAG3D,MAAM,eAAe,CAAC,UAAU,QAAQ,MAAM;AAQ9C,SAAS,eAAe,KAA2B;AAf1D;AAgBI,QAAM,IAAK,OAAO,QAAQ,YAAY,QAAQ,OAAO,MAAM,CAAC;AAC5D,SAAO;AAAA,IACH,QAAO,YAAO,KAAK,OAAK,MAAM,EAAE,KAAK,MAA9B,YAAmC;AAAA,IAC1C,aAAY,kBAAa,KAAK,OAAK,MAAM,EAAE,UAAU,MAAzC,YAA8C;AAAA,EAC9D;AACJ;",
+  "names": []
+}

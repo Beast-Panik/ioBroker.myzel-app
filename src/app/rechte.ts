@@ -12,7 +12,7 @@ export interface Profil {
     gesperrt: string[];
 }
 
-export type Kartentyp = 'lampe' | 'schalter' | 'messwert' | 'thermostat';
+export type Kartentyp = 'lampe' | 'schalter' | 'messwert' | 'thermostat' | 'medien';
 type Datentyp = 'boolean' | 'number' | 'string';
 
 export interface Teilart {
@@ -33,6 +33,8 @@ export interface Kartenart {
 }
 
 const AN_AUS: Teilart = { typen: ['boolean'], bedienbar: true };
+const TEXT: Teilart = { typen: ['string'], bedienbar: false };
+const SEKUNDEN: Teilart = { typen: ['number'], bedienbar: false };
 const ANZEIGE: Teilart = { typen: ['number', 'string', 'boolean'], bedienbar: false };
 
 // KONZEPT-KARTEN.md, Abschnitt 2. Das Schema beschreibt dasselbe für die App; ein Test hält beide gleich.
@@ -59,6 +61,31 @@ export const KARTENARTEN: Readonly<Record<Kartentyp, Kartenart>> = {
         },
         pflicht: ['soll'],
     },
+    medien: {
+        teile: {
+            // Als Text idle, paused oder playing, sonst an, solange etwas läuft
+            status: { typen: ['string', 'boolean'], bedienbar: false },
+            titel: TEXT,
+            // Serie oder Interpret
+            reihe: TEXT,
+            // Staffel oder Album
+            album: TEXT,
+            // Adresse des Bildes; geladen wird es vom Adapter (bilder.ts), die App erreicht sie unterwegs nicht
+            bild: TEXT,
+            dauer: SEKUNDEN,
+            stelle: SEKUNDEN,
+            // In Prozent. Der feine Schritt trägt Sprünge um 30 Sekunden auch in einem langen Film
+            spulen: { typen: ['number'], bedienbar: true, bereich: { min: 0, max: 100 }, schritt: 0.01 },
+            abspielen: AN_AUS,
+            pause: AN_AUS,
+            vor: AN_AUS,
+            zurueck: AN_AUS,
+            schnellvor: AN_AUS,
+            schnellzurueck: AN_AUS,
+            lautstaerke: { typen: ['number'], bedienbar: true, bereich: { min: 0, max: 100 } },
+        },
+        pflicht: ['status'],
+    },
 };
 export const KARTENTYPEN = Object.keys(KARTENARTEN) as Kartentyp[];
 
@@ -70,7 +97,12 @@ export interface Karte {
     // Teil auf Datenpunkt-ID
     teile: Record<string, string>;
     bezeichnungen?: Record<string, string>;
+    // false: läuft das Gerät, zählt es nicht unter „Gerade an“, etwa ein Hauptschalter. Nur bei KANN_LAUFEN
+    geradeAn?: boolean;
 }
+
+// Kartentypen, die in der App unter „Gerade an“ stehen können
+export const KANN_LAUFEN: readonly Kartentyp[] = ['lampe', 'schalter'];
 
 export const KARTEN_HOECHSTENS = adapterAnApp.$defs.rechteInhalt.properties.karten.maxItems;
 export const ETAGEN_HOECHSTENS = adapterAnApp.$defs.rechteInhalt.properties.etagen.maxItems;
@@ -81,6 +113,12 @@ export const ETAGENKURZ_LAENGE = adapterAnApp.$defs.etage.properties.kurz.maxLen
 export const ETAGEN_SEIT = 5;
 // Ab dieser Protokollversion bekommt eine freigegebene App Vermittler und Schlüssel für den Fernzugang
 export const FERN_SEIT = 6;
+// Ab dieser Protokollversion kennt die App Art und Alter der Messwerte und ob ein Gerät erreichbar ist
+export const ARTEN_SEIT = 8;
+// Ab dieser Protokollversion erfährt die App, welche Karten nicht unter „Gerade an“ zählen
+export const GERADE_AN_SEIT = 9;
+// Ab dieser Protokollversion kennt die App Medienkarten und ihre Bilder
+export const MEDIEN_SEIT = 11;
 
 // Eine Etage als Objekt <namespace>.etagen.<id>: position ordnet die Etagen von oben nach unten, raeume die Räume darin.
 export interface Etage {
@@ -108,7 +146,7 @@ export interface Etagenkopf {
     kurz: string;
 }
 
-const MERKMALE = ['name', 'type', 'unit', 'min', 'max', 'step', 'states', 'write'] as const;
+const MERKMALE = ['name', 'type', 'unit', 'min', 'max', 'step', 'states', 'write', 'role'] as const;
 
 // Nur was die Auswertung braucht: Der Katalog hält das für jeden Datenpunkt im Speicher.
 export type Merkmale = Partial<Pick<ioBroker.StateCommon, (typeof MERKMALE)[number]>> & { ziele?: string[] };
@@ -144,6 +182,70 @@ export interface Objektquelle {
     datenpunkt(id: string): Merkmale | undefined;
 }
 
+// Was ein Messwert bedeutet. technik gehört zum Sensor selbst und steht in der App nur in den Einzelheiten.
+export type Wertart =
+    | 'temperatur'
+    | 'feuchte'
+    | 'bewegung'
+    | 'offen'
+    | 'helligkeit'
+    | 'helligkeit_roh'
+    | 'luftdruck'
+    | 'co2'
+    | 'rauch'
+    | 'wasser'
+    | 'technik';
+
+const TECHNIK = /^(device_?temperature|link_?quality|rssi|voltage|battery|batterie)$/;
+
+// Nach Rolle, ID und Einheit; undefined, wenn es nicht sicher ist. „contact“ von Zigbee2MQTT ist an, wenn zu ist, und
+// bleibt deshalb ohne Art; „opened“ daneben trägt die Rolle.
+export function wertart(id: string, m: Merkmale): Wertart | undefined {
+    const letztes = id.slice(id.lastIndexOf('.') + 1).toLowerCase();
+    const rolle = typeof m.role === 'string' ? m.role : '';
+    if (TECHNIK.test(letztes) || rolle === 'value.battery') {
+        return 'technik';
+    }
+    if (m.type === 'boolean') {
+        if (rolle.startsWith('sensor.motion') || /^(occupancy|presence|motion)(_\d+)?$/.test(letztes)) {
+            return 'bewegung';
+        }
+        if (rolle === 'sensor.window' || rolle === 'sensor.door' || rolle === 'sensor.contact') {
+            return 'offen';
+        }
+        if (rolle.startsWith('sensor.alarm.fire') || letztes === 'smoke') {
+            return 'rauch';
+        }
+        return rolle.startsWith('sensor.alarm.flood') || letztes === 'water_leak' ? 'wasser' : undefined;
+    }
+    if (m.type !== 'number') {
+        return undefined;
+    }
+    const einheit = typeof m.unit === 'string' ? m.unit.replace(/ /g, '').toLowerCase() : '';
+    if (letztes === 'illuminance_raw') {
+        return 'helligkeit_roh';
+    }
+    if (einheit === '°c' || einheit === '°f') {
+        return 'temperatur';
+    }
+    if (rolle.startsWith('value.humidity')) {
+        return 'feuchte';
+    }
+    if (einheit === 'lux' || einheit === 'lx') {
+        return 'helligkeit';
+    }
+    if (rolle.startsWith('value.pressure') && (einheit === 'hpa' || einheit === 'mbar')) {
+        return 'luftdruck';
+    }
+    return rolle === 'value.co2' ? 'co2' : undefined;
+}
+
+// Datenpunkt, an dem die App sieht, ob das Gerät erreichbar ist: solange er gut ist
+export interface Erreichbar {
+    id: string;
+    gut: boolean | string;
+}
+
 export interface Kartenteil {
     id: string;
     typ: Datentyp;
@@ -154,6 +256,7 @@ export interface Kartenteil {
     auswahl?: Record<string, string>;
     recht: Recht;
     name?: string;
+    art?: Wertart;
 }
 
 export interface Karteneintrag {
@@ -162,6 +265,9 @@ export interface Karteneintrag {
     typ: Kartentyp;
     raum?: string;
     teile: Record<string, Kartenteil>;
+    erreichbar?: Erreichbar;
+    // Nur, wenn die Karte dort nicht zählen soll
+    geradeAn?: false;
 }
 
 export interface Raum {
@@ -177,13 +283,43 @@ export interface Rechteinhalt {
     karten: Karteneintrag[];
 }
 
-// Apps vor Protokoll 5 trennen bei unbekannten Feldern; sie bekommen Räume ohne Etage und keine Etagen.
-export function inhaltFuer(inhalt: Rechteinhalt, version: number): Rechteinhalt {
-    if (version >= ETAGEN_SEIT) {
+// Ältere Apps trennen bei unbekannten Feldern: Vor Protokoll 5 bekommen sie Räume ohne Etage und keine Etagen, vor 8
+// weder Art noch Erreichbarkeit, vor 9 keine Ausnahmen von „Gerade an“, vor 11 keine Medien.
+export function inhaltFuer(alles: Rechteinhalt, version: number): Rechteinhalt {
+    const inhalt = version >= MEDIEN_SEIT ? alles : ohneMedien(alles);
+    if (version >= GERADE_AN_SEIT) {
         return inhalt;
     }
-    const { etagen: _etagen, ...rest } = inhalt;
+    const ohneAusnahmen = inhalt.karten.map(({ geradeAn: _geradeAn, ...karte }) => karte);
+    if (version >= ARTEN_SEIT) {
+        return { ...inhalt, karten: ohneAusnahmen };
+    }
+    const karten = ohneAusnahmen.map(({ erreichbar: _erreichbar, ...karte }) => ({
+        ...karte,
+        teile: Object.fromEntries(Object.entries(karte.teile).map(([teil, { art: _art, ...t }]) => [teil, t])),
+    }));
+    if (version >= ETAGEN_SEIT) {
+        return { ...inhalt, karten };
+    }
+    const { etagen: _etagen, ...rest } = { ...inhalt, karten };
     return { ...rest, raeume: inhalt.raeume.map(({ etage: _etage, ...raum }) => raum) };
+}
+
+// Räume und Etagen, in denen nur Medien stehen, fallen mit weg
+function ohneMedien(inhalt: Rechteinhalt): Rechteinhalt {
+    const karten = inhalt.karten.filter(k => k.typ !== 'medien');
+    if (karten.length === inhalt.karten.length) {
+        return inhalt;
+    }
+    const belegt = new Set(karten.map(k => k.raum));
+    const raeume = inhalt.raeume.filter(r => belegt.has(r.id));
+    const etagen = new Set(raeume.map(r => r.etage));
+    return {
+        ...inhalt,
+        raeume,
+        ...(inhalt.etagen ? { etagen: inhalt.etagen.filter(e => etagen.has(e.id)) } : {}),
+        karten,
+    };
 }
 
 const RANG: Record<Recht, number> = { lesen: 1, schreiben: 2 };
@@ -295,6 +431,7 @@ const pruefeKarte = erstellePruefer(
                               properties: je({ type: 'string', maxLength: BEZEICHNUNG_LAENGE }),
                           }
                         : false,
+                    geradeAn: KANN_LAUFEN.includes(typ) ? { type: 'boolean' } : false,
                 },
             };
         }),
@@ -377,6 +514,8 @@ function beschreibe(id: string, m: Merkmale, art: Teilart, recht: Recht, name: s
         // Text zu einem Wert braucht nur, was angezeigt wird
         auswahl: art.bedienbar ? undefined : auswahl(m.states),
         name: name?.slice(0, NAME_LAENGE),
+        // Nur Messwerte haben eine Bezeichnung und eine Art
+        art: name === undefined ? undefined : wertart(id, m),
     };
     return {
         id,
@@ -486,6 +625,9 @@ export class Rechtestand {
     public constructor(public readonly inhalt: Rechteinhalt) {
         // Steht ein Datenpunkt in mehreren Karten, gilt das höchste Recht.
         for (const karte of inhalt.karten) {
+            if (karte.erreichbar) {
+                this.rechte.set(karte.erreichbar.id, hoeher(this.rechte.get(karte.erreichbar.id), 'lesen'));
+            }
             for (const [teil, t] of Object.entries(karte.teile)) {
                 this.rechte.set(t.id, hoeher(this.rechte.get(t.id), t.recht));
                 if (t.recht === 'schreiben') {
@@ -526,6 +668,40 @@ export class Rechtestand {
 const HANDYDATEN = /^myzel-app\.\d+\.apps(\.|$)/;
 export const istHandydatum = (id: string, eigeneApps: string): boolean =>
     liegtUnter(id, eigeneApps) || HANDYDATEN.test(id);
+
+const ERREICHBAR: [string, 'boolean' | 'string', boolean | string][] = [
+    ['available', 'boolean', true],
+    ['online', 'boolean', true],
+    ['reachable', 'boolean', true],
+    ['UNREACH', 'boolean', false],
+    ['0.UNREACH', 'boolean', false],
+];
+
+// Sucht vom Datenpunkt aufwärts bis zum Gerät (Adapter, Instanz, Gerät). Handydaten bleiben außen vor.
+export function erreichbarkeit(
+    dp: string,
+    quelle: Pick<Objektquelle, 'datenpunkt' | 'eigeneApps'>,
+): Erreichbar | undefined {
+    const stufen = dp.split('.');
+    for (let n = stufen.length - 1; n >= 3; n--) {
+        const geraet = stufen.slice(0, n).join('.');
+        const namen: typeof ERREICHBAR = dp.startsWith('bshb.')
+            ? [...ERREICHBAR, ['status', 'string', 'AVAILABLE']]
+            : ERREICHBAR;
+        for (const [name, typ, gut] of namen) {
+            const id = `${geraet}.${name}`;
+            if (
+                id !== dp &&
+                quelle.datenpunkt(id)?.type === typ &&
+                !istHandydatum(id, quelle.eigeneApps) &&
+                pruefeObjektId(id).length === 0
+            ) {
+                return { id, gut };
+            }
+        }
+    }
+    return undefined;
+}
 
 export const istPersoenlich = (karte: Karte, quelle: Pick<Objektquelle, 'eigeneApps' | 'datenpunkt'>): boolean =>
     Object.values(karte.teile).some(dp =>
@@ -611,5 +787,15 @@ function kartenEintrag(
     if (Object.keys(teile).length === 0 || art.pflicht.some(p => !teile[p])) {
         return undefined;
     }
-    return { id, name: karte.name.slice(0, NAME_LAENGE), typ: karte.typ, ...(raum ? { raum } : {}), teile };
+    // Ein ausgeschalteter Fernseher ist nicht gestört: Bei ihm läuft nichts
+    const erreichbar = karte.typ === 'medien' ? undefined : erreichbarkeit(Object.values(teile)[0].id, quelle);
+    return {
+        id,
+        name: karte.name.slice(0, NAME_LAENGE),
+        typ: karte.typ,
+        ...(raum ? { raum } : {}),
+        teile,
+        ...(erreichbar ? { erreichbar } : {}),
+        ...(karte.geradeAn === false ? { geradeAn: false } : {}),
+    };
 }

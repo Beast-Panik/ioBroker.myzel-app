@@ -50,6 +50,45 @@ const ZUORDNUNG = {
   [import_type_detector.Types.airQuality]: { typ: "messwert", werte: ["AQI", "CO2", "PM25", "PM10", "TVOC", "ACTUAL", "HUMIDITY"] },
   [import_type_detector.Types.electricity]: { typ: "messwert", werte: ["ELECTRIC_POWER", "CONSUMPTION", "CURRENT", "VOLTAGE"] }
 };
+const MEDIEN = [
+  {
+    adapter: "emby",
+    teile: {
+      status: "media.state",
+      titel: "media.title",
+      reihe: "media.seriesName",
+      album: "media.seasonName",
+      bild: "posters.main",
+      dauer: "media.duration",
+      stelle: "media.elapsed",
+      spulen: "command.seek",
+      abspielen: "command.play",
+      pause: "command.pause",
+      vor: "command.next",
+      zurueck: "command.previous",
+      lautstaerke: "command.volume"
+    }
+  },
+  {
+    adapter: "alexa2",
+    teile: {
+      status: "Player.currentState",
+      titel: "Player.currentTitle",
+      reihe: "Player.currentArtist",
+      album: "Player.currentAlbum",
+      bild: "Player.mainArtUrl",
+      dauer: "Player.mediaLength",
+      stelle: "Player.mediaProgress",
+      abspielen: "Player.controlPlay",
+      pause: "Player.controlPause",
+      vor: "Player.controlNext",
+      zurueck: "Player.controlPrevious",
+      schnellvor: "Player.controlForward",
+      schnellzurueck: "Player.controlRewind",
+      lautstaerke: "Player.volume"
+    }
+  }
+];
 const ERKANNT = Object.keys(ZUORDNUNG);
 const WERTE_HOECHSTENS = Object.keys(import_rechte.KARTENARTEN.messwert.teile).length;
 const alsWerte = (dps) => Object.fromEntries(dps.map((dp, i) => [`wert${i + 1}`, dp]));
@@ -78,6 +117,31 @@ const geraetVon = (herkunft, objekte) => [herkunft, ...eltern(herkunft)].find((x
   var _a;
   return ((_a = objekte[x]) == null ? void 0 : _a.type) === "device";
 });
+function erkenneMedien(ids, objekte) {
+  const ergebnis = [];
+  for (const { adapter, teile } of MEDIEN) {
+    for (const id of ids) {
+      if (!id.startsWith(`${adapter}.`) || !id.endsWith(`.${teile.status}`)) {
+        continue;
+      }
+      const herkunft = id.slice(0, -teile.status.length - 1);
+      const da = Object.entries(teile).map(([teil, name]) => [teil, `${herkunft}.${name}`]).filter(([, dp]) => {
+        var _a;
+        return ((_a = objekte[dp]) == null ? void 0 : _a.type) === "state";
+      });
+      if (da.some(([teil]) => teil === "abspielen")) {
+        ergebnis.push({
+          herkunft,
+          typ: "medien",
+          teile: Object.fromEntries(da),
+          art: import_type_detector.Types.media,
+          geraet: geraetVon(herkunft, objekte)
+        });
+      }
+    }
+  }
+  return ergebnis;
+}
 function erkenneGeraete(objekte, o) {
   var _a;
   const fremd = [
@@ -98,8 +162,8 @@ function erkenneGeraete(objekte, o) {
     ...ids.filter((id) => nutzbar[id].type === "state" && !eltern(id).some((e) => istGeraet(nutzbar[e])))
   ];
   const erkenner = new import_type_detector.ChannelDetector();
-  const vergeben = /* @__PURE__ */ new Set();
-  const ergebnis = [];
+  const ergebnis = erkenneMedien(ids, nutzbar);
+  const vergeben = new Set(ergebnis.flatMap((e) => Object.values(e.teile)));
   for (const id of reihe) {
     const gefunden = (_a = erkenner.detect({
       objects: nutzbar,

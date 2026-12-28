@@ -57,13 +57,15 @@ function zeit(d: Date): Buffer {
     return tlv(0x18, Buffer.from(`${iso}Z`, 'ascii'));
 }
 
-export const zertifikatsname = (adapterId: string): string => `myzel-app ${adapterId}`;
+// produkt ist der Adapter, etwa myzel-app; der Name darf sich nie ändern, sonst gilt ein gespeichertes Zertifikat als
+// fremd und wird ersetzt, und alle Gegenstellen verlieren ihren Pin.
+export const zertifikatsname = (produkt: string, adapterId: string): string => `${produkt} ${adapterId}`;
 
 // Eigene DER-Kodierung statt @peculiar/x509, das 23 Pakete samt Polyfill nachzieht. Schlüssel und Signatur kommen aus OpenSSL.
-export function erzeugeIdentitaet(adapterId: string, jetzt = new Date()): Identitaet {
+export function erzeugeIdentitaet(produkt: string, adapterId: string, jetzt = new Date()): Identitaet {
     const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
     const algorithmus = folge(oid(OID_ECDSA_SHA256));
-    const name = folge(menge(folge(oid(OID_CN), utf8(zertifikatsname(adapterId)))));
+    const name = folge(menge(folge(oid(OID_CN), utf8(zertifikatsname(produkt, adapterId)))));
     const ende = new Date(jetzt);
     ende.setUTCFullYear(ende.getUTCFullYear() + GUELTIG_JAHRE);
     const inhalt = folge(
@@ -87,7 +89,7 @@ export function fingerabdruck(zertifikat: string): string {
     return createHash('sha256').update(new X509Certificate(zertifikat).raw).digest('base64url');
 }
 
-export function pruefeIdentitaet(adapterId: string, identitaet: Identitaet): string | undefined {
+export function pruefeIdentitaet(produkt: string, adapterId: string, identitaet: Identitaet): string | undefined {
     let zertifikat: X509Certificate;
     try {
         zertifikat = new X509Certificate(identitaet.zertifikat);
@@ -106,7 +108,7 @@ export function pruefeIdentitaet(adapterId: string, identitaet: Identitaet): str
     if (!zertifikat.checkPrivateKey(schluessel)) {
         return 'Schlüssel passt nicht zum Zertifikat';
     }
-    if (zertifikat.subject !== `CN=${zertifikatsname(adapterId)}`) {
+    if (zertifikat.subject !== `CN=${zertifikatsname(produkt, adapterId)}`) {
         return 'Zertifikat gehört zu einer anderen Adapter-ID';
     }
     return undefined;

@@ -179,13 +179,26 @@ export interface KernOptionen {
     fehlversuch: (adresse: string) => void;
     verbunden: (verbindung: Verbindung) => void;
     grenzen?: Grenzen;
+    // Pfad des WebSocket, Vorgabe /v1
+    pfad?: string;
+    // Vorgabe 1.3. Displays mit ESP32 schaffen nur TLS 1.2 (KONZEPT-DISPLAYS.md, 0.5); dann nur ECDHE-ECDSA mit
+    // AES-GCM und Schlüsseltausch über P-256, das der ESP32 in Hardware rechnet.
+    tls?: '1.2' | '1.3';
 }
+
+const TLS12 = {
+    minVersion: 'TLSv1.2',
+    ciphers: 'ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384',
+    ecdhCurve: 'P-256',
+    honorCipherOrder: true,
+} as const;
 
 // Nimmt einen beliebigen Datenstrom und beendet TLS selbst: Ein späterer Weg über das Internet liefert nur einen weiteren
 // Datenstrom und braucht hier keinen Umbau.
 export class Kern {
     private readonly grenzen: Grenzen;
     private readonly kontext: tls.SecureContext;
+    private readonly pfad: string;
     private readonly http = http.createServer();
     private readonly wss: WebSocketServer;
     private readonly eingaenge = new Set<Eingang>();
@@ -195,10 +208,11 @@ export class Kern {
 
     public constructor(private readonly o: KernOptionen) {
         this.grenzen = o.grenzen ?? GRENZEN;
+        this.pfad = o.pfad ?? '/v1';
         this.kontext = tls.createSecureContext({
             key: o.identitaet.schluessel,
             cert: o.identitaet.zertifikat,
-            minVersion: 'TLSv1.3',
+            ...(o.tls === '1.2' ? TLS12 : { minVersion: 'TLSv1.3' }),
         });
         this.wss = new WebSocketServer({
             noServer: true,
@@ -306,11 +320,12 @@ export class Kern {
 
     private upgrade(anfrage: http.IncomingMessage, socket: Duplex, kopf: Buffer): void {
         const eingang = this.zuordnung.get(socket);
-        if (!eingang || anfrage.method !== 'GET' || anfrage.url !== '/v1') {
+        if (!eingang || anfrage.method !== 'GET' || anfrage.url !== this.pfad) {
             this.antworte(socket, 404);
             return;
         }
-        // Die App sendet keinen Origin-Kopf, Browser immer: So kann keine Webseite im Heimnetz den Adapter ansprechen.
+        // App und Displays senden keinen Origin-Kopf, Browser immer: So kann keine Webseite im Heimnetz den Adapter
+        // ansprechen.
         if (anfrage.headers.origin !== undefined) {
             this.o.log.debug(`Verbindung von ${eingang.herkunft.adresse} abgewiesen: Origin-Kopf`);
             this.antworte(socket, 403);

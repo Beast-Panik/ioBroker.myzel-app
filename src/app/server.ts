@@ -1,11 +1,13 @@
 import type { Duplex } from 'node:stream';
 import { Anmeldung } from '../basis/anmeldung';
+import { Codekopplung } from '../basis/codekopplung';
 import type { Grenzen, Protokoll } from '../basis/grenzen';
 import { type Herkunft, Kern } from '../basis/kern';
 import { Kopplung } from '../basis/kopplung';
+import { CODE_KONTEXT, type Fernsehanfrage, GEGENSTELLE, type Koppeln } from './anmeldetypen';
 import { Sperrliste, sperrbereich } from '../basis/schutz';
-import type { Identitaet } from '../basis/zertifikat';
-import { Heimnetz } from '../zugang/heimnetz';
+import { type Identitaet, fingerabdruck } from '../basis/zertifikat';
+import { Heimnetz } from '../basis/heimnetz';
 import { Dienst, appPruefer } from './dienst';
 import { type Fernablage, Fernverwaltung } from './fernzugang';
 import type { Katalog } from './katalog';
@@ -36,7 +38,8 @@ export interface ServerOptionen {
 }
 
 export interface Server {
-    kopplung: Kopplung;
+    kopplung: Kopplung<Koppeln>;
+    codekopplung: Codekopplung<Fernsehanfrage>;
     dienst: Dienst;
     heimnetz: Heimnetz;
     fern?: Fernverwaltung;
@@ -50,7 +53,15 @@ export interface Server {
 export async function starteServer(o: ServerOptionen): Promise<Server> {
     const pruefer = appPruefer(o.versionen);
     const sperrliste = new Sperrliste(o.grenzen);
-    const kopplung = new Kopplung(o.grenzen);
+    const kopplung = new Kopplung<Koppeln>(o.grenzen);
+    const codekopplung = new Codekopplung<Fernsehanfrage>({
+        kontext: CODE_KONTEXT,
+        adapterId: o.adapterId,
+        fingerabdruck: fingerabdruck(o.identitaet.zertifikat),
+        pruefer,
+        log: o.log,
+        grenzen: o.grenzen,
+    });
     let fern: Fernverwaltung | undefined;
     const fehlversuch = (adresse: string): void => {
         if (sperrliste.fehlversuch(adresse, Date.now())) {
@@ -75,7 +86,15 @@ export async function starteServer(o: ServerOptionen): Promise<Server> {
         fernzugang: () => fern?.zugang(),
     });
     await dienst.starte();
-    const anmeldung = new Anmeldung({ pruefer, kopplung, fehlversuch, ziel: dienst, log: o.log });
+    const anmeldung = new Anmeldung({
+        pruefer,
+        kopplung,
+        fehlversuch,
+        ziel: dienst,
+        log: o.log,
+        gegenstelle: GEGENSTELLE,
+        weitere: { anfrage: (v, n) => codekopplung.nimm(v, n as unknown as Fernsehanfrage) },
+    });
     const kern = new Kern({
         identitaet: o.identitaet,
         log: o.log,
@@ -86,6 +105,7 @@ export async function starteServer(o: ServerOptionen): Promise<Server> {
     });
     const heimnetz = new Heimnetz({
         port: o.port,
+        fuer: 'Apps',
         nimm: (strom, herkunft) => kern.nimm(strom, herkunft),
         log: o.log,
         zustand: o.zustand,
@@ -112,6 +132,7 @@ export async function starteServer(o: ServerOptionen): Promise<Server> {
     }
     return {
         kopplung,
+        codekopplung,
         dienst,
         heimnetz,
         fern,
@@ -120,6 +141,7 @@ export async function starteServer(o: ServerOptionen): Promise<Server> {
         async beende() {
             dienst.beende();
             kopplung.brichAb();
+            codekopplung.schliesse();
             fern?.beende();
             heimnetz.beende();
             await kern.beende();

@@ -59,6 +59,51 @@ const erkenne = (objekte: Record<string, ioBroker.Object> = OBJEKTE): Erkannt[] 
     erkenneGeraete(objekte, { namespace: 'myzel-app.0', sprache: 'de' });
 
 describe('Erkennung von Geräten', () => {
+    it('Abspielgeräte von Emby und Alexa mit allen Teilen, die es gibt, ohne die anderen Datenpunkte noch einmal', () => {
+        const tv = 'emby.0.a1b2';
+        const echo = 'alexa2.0.Echo-Devices.G0X';
+        const taste = { write: true };
+        const e = erkenne(
+            Object.fromEntries([
+                geraet(tv, 'Fire TV'),
+                zustand(`${tv}.media.state`, 'media.state', 'string'),
+                zustand(`${tv}.media.title`, 'media.title', 'string'),
+                zustand(`${tv}.command.play`, 'button.play', 'boolean', taste),
+                zustand(`${tv}.command.seek`, 'media.seek', 'number', { ...taste, min: 0, max: 100 }),
+                geraet('emby.0.offline', 'Browser'),
+                zustand('emby.0.offline.media.state', 'media.state', 'string'),
+                geraet(echo, 'Echo Küche'),
+                kanal(`${echo}.Player`, 'Player'),
+                zustand(`${echo}.Player.currentState`, 'media.state', 'boolean'),
+                zustand(`${echo}.Player.controlPlay`, 'button.play', 'boolean', taste),
+                zustand(`${echo}.Player.volume`, 'level.volume', 'number', { ...taste, min: 0, max: 100 }),
+            ]),
+        );
+        expect(e.map(x => [x.herkunft, x.name, x.typ, x.teile])).to.deep.equal([
+            [
+                tv,
+                'Fire TV',
+                'medien',
+                {
+                    status: `${tv}.media.state`,
+                    titel: `${tv}.media.title`,
+                    spulen: `${tv}.command.seek`,
+                    abspielen: `${tv}.command.play`,
+                },
+            ],
+            [
+                echo,
+                'Echo Küche',
+                'medien',
+                {
+                    status: `${echo}.Player.currentState`,
+                    abspielen: `${echo}.Player.controlPlay`,
+                    lautstaerke: `${echo}.Player.volume`,
+                },
+            ],
+        ]);
+    });
+
     it('macht aus Geräten Lampen, Schalter, Thermostate und Messwerte mit Namen in der Systemsprache', () => {
         const e = erkenne().sort((a, b) => (a.herkunft < b.herkunft ? -1 : 1));
         expect(e.map(x => [x.herkunft, x.name, x.typ, x.teile])).to.deep.equal([

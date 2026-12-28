@@ -70,12 +70,12 @@ function zeit(d) {
   const iso = d.toISOString().replace(/[-:T]/g, "").slice(0, 14);
   return tlv(24, Buffer.from(`${iso}Z`, "ascii"));
 }
-const zertifikatsname = (adapterId) => `myzel-app ${adapterId}`;
-function erzeugeIdentitaet(adapterId, jetzt = /* @__PURE__ */ new Date()) {
+const zertifikatsname = (produkt, adapterId) => `${produkt} ${adapterId}`;
+function erzeugeIdentitaet(produkt, adapterId, jetzt = /* @__PURE__ */ new Date()) {
   var _a;
   const { privateKey, publicKey } = (0, import_node_crypto.generateKeyPairSync)("ec", { namedCurve: "P-256" });
   const algorithmus = folge(oid(OID_ECDSA_SHA256));
-  const name = folge(menge(folge(oid(OID_CN), utf8(zertifikatsname(adapterId)))));
+  const name = folge(menge(folge(oid(OID_CN), utf8(zertifikatsname(produkt, adapterId)))));
   const ende = new Date(jetzt);
   ende.setUTCFullYear(ende.getUTCFullYear() + GUELTIG_JAHRE);
   const inhalt = folge(
@@ -100,7 +100,7 @@ ${zeilen.join("\n")}
 function fingerabdruck(zertifikat) {
   return (0, import_node_crypto.createHash)("sha256").update(new import_node_crypto.X509Certificate(zertifikat).raw).digest("base64url");
 }
-function pruefeIdentitaet(adapterId, identitaet) {
+function pruefeIdentitaet(produkt, adapterId, identitaet) {
   var _a;
   let zertifikat;
   try {
@@ -120,7 +120,7 @@ function pruefeIdentitaet(adapterId, identitaet) {
   if (!zertifikat.checkPrivateKey(schluessel)) {
     return "Schl\xFCssel passt nicht zum Zertifikat";
   }
-  if (zertifikat.subject !== `CN=${zertifikatsname(adapterId)}`) {
+  if (zertifikat.subject !== `CN=${zertifikatsname(produkt, adapterId)}`) {
     return "Zertifikat geh\xF6rt zu einer anderen Adapter-ID";
   }
   return void 0;

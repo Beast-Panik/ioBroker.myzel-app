@@ -1,18 +1,25 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://myzel.local/protokoll/app/v1/app-an-adapter.schema.json",
-  "title": "Nachrichten von der App an den Adapter, Protokoll Version 3 bis 6",
+  "title": "Nachrichten von der App an den Adapter, Protokoll Version 3 bis 12",
   "description": "Jede Nachricht ist ein JSON-Objekt in einem WebSocket-Textframe, höchstens 64 KiB. Unbekannte Felder sind Fehler.",
   "oneOf": [
     { "$ref": "#/$defs/hallo" },
     { "$ref": "#/$defs/koppeln" },
+    { "$ref": "#/$defs/anfrage" },
+    { "$ref": "#/$defs/aufdecken" },
     { "$ref": "#/$defs/abo" },
     { "$ref": "#/$defs/setze" },
+    { "$ref": "#/$defs/bild" },
     { "$ref": "#/$defs/akku" },
     { "$ref": "#/$defs/anruf" },
     { "$ref": "#/$defs/benachrichtigung" },
     { "$ref": "#/$defs/auswahl" },
-    { "$ref": "#/$defs/angezeigt" }
+    { "$ref": "#/$defs/angezeigt" },
+    { "$ref": "#/$defs/zone" },
+    { "$ref": "#/$defs/zonenstand" },
+    { "$ref": "#/$defs/standort" },
+    { "$ref": "#/$defs/vorschlag" }
   ],
   "$defs": {
     "hallo": {
@@ -41,6 +48,30 @@
         "geraet": { "$ref": "gemeinsam.schema.json#/$defs/geraet" }
       }
     },
+    "anfrage": {
+      "description": "Ab Version 12: erste Nachricht eines Fernsehers, der mit Code koppeln will. zusage ist SHA-256 über die 16 Byte seiner Zufallszahl, die erst mit aufdecken folgt. Der Adapter antwortet mit kopplung, oder mit fehler aus, solange im Admin kein Fenster dafür offen ist",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["t", "v", "art", "zusage", "name", "geraet"],
+      "properties": {
+        "t": { "const": "anfrage" },
+        "v": { "$ref": "gemeinsam.schema.json#/$defs/version" },
+        "art": { "const": "fernseher" },
+        "zusage": { "type": "string", "pattern": "^[A-Za-z0-9_-]{43}$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "geraet": { "$ref": "gemeinsam.schema.json#/$defs/geraet" }
+      }
+    },
+    "aufdecken": {
+      "description": "Ab Version 12, nach kopplung: die Zufallszahl zur Zusage. Danach zeigen beide denselben Code; gekoppelt folgt, sobald er im Admin eingegeben ist",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["t", "n"],
+      "properties": {
+        "t": { "const": "aufdecken" },
+        "n": { "$ref": "gemeinsam.schema.json#/$defs/zufallszahl" }
+      }
+    },
     "abo": {
       "description": "Ersetzt das bisherige Abo vollständig; leere Liste beendet es",
       "type": "object",
@@ -65,6 +96,17 @@
         "n": { "$ref": "gemeinsam.schema.json#/$defs/nummer" },
         "id": { "$ref": "gemeinsam.schema.json#/$defs/objektId" },
         "val": { "$ref": "gemeinsam.schema.json#/$defs/wert" }
+      }
+    },
+    "bild": {
+      "description": "Ab Version 11: das aktuelle Bild einer Medienkarte; der Adapter antwortet mit bild und derselben Nummer",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["t", "n", "karte"],
+      "properties": {
+        "t": { "const": "bild" },
+        "n": { "$ref": "gemeinsam.schema.json#/$defs/nummer" },
+        "karte": { "$ref": "gemeinsam.schema.json#/$defs/kennung" }
       }
     },
     "akku": {
@@ -136,6 +178,62 @@
       "properties": {
         "t": { "const": "angezeigt" },
         "id": { "$ref": "gemeinsam.schema.json#/$defs/hinweisId" }
+      }
+    },
+    "zone": {
+      "description": "Ab Version 7: Das Handy hat eine Zone betreten (drin true) oder verlassen",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["t", "id", "drin", "zeit"],
+      "properties": {
+        "t": { "const": "zone" },
+        "id": { "$ref": "gemeinsam.schema.json#/$defs/zonenId" },
+        "drin": { "type": "boolean" },
+        "zeit": { "$ref": "gemeinsam.schema.json#/$defs/zeit" }
+      }
+    },
+    "zonenstand": {
+      "description": "Ab Version 7, nach jeder Anmeldung und wenn sich aktiv ändert: ob die App Zonen erkennen kann und in welchen Zonen das Handy ist. Ohne aktiv zählt drin nicht, grund sagt dann warum; aus heißt in der App ausgeschaltet",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["t", "aktiv", "drin", "zeit"],
+      "properties": {
+        "t": { "const": "zonenstand" },
+        "aktiv": { "type": "boolean" },
+        "grund": { "enum": ["standort_aus", "berechtigung", "ungefaehr", "hintergrund", "energiesparen", "keine_standorte", "aus"] },
+        "drin": {
+          "type": "array",
+          "maxItems": 20,
+          "uniqueItems": true,
+          "items": { "$ref": "gemeinsam.schema.json#/$defs/zonenId" }
+        },
+        "zeit": { "$ref": "gemeinsam.schema.json#/$defs/zeit" }
+      }
+    },
+    "standort": {
+      "description": "Ab Version 7, nur mit der Datenart Standort: Breite und Länge in Grad (WGS 84), Genauigkeit in Metern",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["t", "breite", "laenge", "genauigkeit", "zeit"],
+      "properties": {
+        "t": { "const": "standort" },
+        "breite": { "type": "number", "minimum": -90, "maximum": 90 },
+        "laenge": { "type": "number", "minimum": -180, "maximum": 180 },
+        "genauigkeit": { "type": "number", "minimum": 0, "maximum": 100000 },
+        "zeit": { "$ref": "gemeinsam.schema.json#/$defs/zeit" }
+      }
+    },
+    "vorschlag": {
+      "description": "Ab Version 7, nur auf ausdrücklichen Tipp und mit der Datenart Zonen: ein Standort als Vorschlag für den Mittelpunkt einer Zone. Der Adapter zeigt ihn nur im Reiter Zonen und schreibt ihn nirgends hin",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["t", "breite", "laenge", "genauigkeit", "zeit"],
+      "properties": {
+        "t": { "const": "vorschlag" },
+        "breite": { "type": "number", "minimum": -90, "maximum": 90 },
+        "laenge": { "type": "number", "minimum": -180, "maximum": 180 },
+        "genauigkeit": { "type": "number", "minimum": 0, "maximum": 100000 },
+        "zeit": { "$ref": "gemeinsam.schema.json#/$defs/zeit" }
       }
     }
   }

@@ -1,0 +1,7 @@
+{
+  "version": 3,
+  "sources": ["../../src/app/anmeldetypen.ts"],
+  "sourcesContent": ["import type { Codeanfrage, Codekopplung as BasisCodekopplung } from '../basis/codekopplung';\nimport type { Kopplung as BasisKopplung, Kopplungsanfrage as BasisKopplungsanfrage } from '../basis/kopplung';\n\n// Anmeldung der App; die allgemeinen Teile stehen in basis/anmeldung.ts.\nexport interface Geraet {\n    android: string;\n    appVersion: string;\n}\n\nexport interface Hallo {\n    t: 'hallo';\n    v: number;\n    app: string;\n    zugang: string;\n    geraet: Geraet;\n}\n\nexport interface Koppeln {\n    t: 'koppeln';\n    v: number;\n    geheimnis: string;\n    name: string;\n    geraet: Geraet;\n}\n\n// Ein Fernseher, der mit Code koppelt (KONZEPT-TV.md, Abschnitt 6)\nexport interface Fernsehanfrage {\n    t: 'anfrage';\n    v: number;\n    art: 'fernseher';\n    zusage: string;\n    name: string;\n    geraet: Geraet;\n}\n\nexport type Codekopplung = BasisCodekopplung<Fernsehanfrage>;\nexport type Fernsehkopplung = Codeanfrage<Fernsehanfrage>;\nexport const CODE_KONTEXT = 'myzel-app/kopplung/v1';\n\nexport type Kopplung = BasisKopplung<Koppeln>;\nexport type Kopplungsanfrage = BasisKopplungsanfrage<Koppeln>;\n\nexport const GEGENSTELLE = { name: 'App', genitiv: 'der App' };\n"],
+  "mappings": ";;;;;;;;;;;;;;;;;;AAAA;AAAA;AAAA;AAAA;AAAA;AAAA;AAqCO,MAAM,eAAe;AAKrB,MAAM,cAAc,EAAE,MAAM,OAAO,SAAS,UAAU;",
+  "names": []
+}

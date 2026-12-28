@@ -122,6 +122,41 @@ describe('Kartenseite', () => {
         expect(viele.mehr).to.equal(true);
     });
 
+    it('Datenpunkte suchen: Fühler auch nach Karte und Raum, für das Ist einer Heizung stehen sie vorn', async () => {
+        quelle.datenpunkt('a.0.zahl', { type: 'number', name: 'Zahl' });
+        quelle.datenpunkt('z.0.0x1.temperature', { type: 'number', name: 'Temperature', unit: '°C' });
+        await frage('speichereKarte', {
+            karte: {
+                name: 'Klima',
+                typ: 'messwert',
+                raum: 'enum.rooms.kueche',
+                teile: { wert1: 'z.0.0x1.temperature' },
+            },
+        });
+        const suche = async (n: object): Promise<Treffer[]> =>
+            (await frage<{ treffer: Treffer[] }>('datenpunkte', { typ: 'thermostat', ...n })).treffer;
+        const treffer = await suche({ teil: 'ist', suche: 'klima kitchen' });
+        expect(treffer.map(t => [t.id, t.karte])).to.deep.equal([['z.0.0x1.temperature', 'Klima · Kitchen']]);
+        expect((await suche({ teil: 'ist', suche: '' }))[0].id).to.equal('z.0.0x1.temperature');
+        expect((await suche({ teil: 'soll', suche: '' }))[0].id).to.equal('a.0.zahl');
+    });
+
+    it('Ausnahme von „Gerade an“: gespeichert nur bei Lampe und Schalter, im Stand zurück, wieder aufhebbar', async () => {
+        const neu = await frage<{ id: string; stand: Kartenstand }>('speichereKarte', {
+            karte: { ...schalter, geradeAn: false },
+        });
+        expect(ablage.karte_(neu.id)).to.have.property('geradeAn', false);
+        expect(neu.stand.karten[0].geradeAn).to.equal(false);
+        expect(neu.stand.arten.schalter.laeuft).to.equal(true);
+        expect(neu.stand.arten.messwert.laeuft).to.equal(false);
+        await frage('speichereKarte', { id: neu.id, karte: { ...schalter, geradeAn: true } });
+        expect(ablage.karte_(neu.id)).to.not.have.property('geradeAn');
+        const messwert = await frage<{ id: string }>('speichereKarte', {
+            karte: { name: 'M', typ: 'messwert', raum: '', teile: { wert1: 'z.0.herd.leistung' }, geradeAn: false },
+        });
+        expect(ablage.karte_(messwert.id)).to.not.have.property('geradeAn');
+    });
+
     it('neue Karte: eigene ID aus der Zeit, bereinigt, sofort im Katalog, Stand zurück', async () => {
         const antwort = await frage<{ id: string; stand: Kartenstand }>('speichereKarte', {
             karte: {
