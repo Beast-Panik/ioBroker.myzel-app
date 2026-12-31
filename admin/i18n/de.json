@@ -27,6 +27,8 @@
     "Alarm": "Alarm",
     "Alarm help": "Ein Skript löst den Alarm aus, indem es alarm.aktiv auf wahr setzt. Die App zeigt dann diese Melder, bis jemand Entwarnung gibt; alarm.aktiv wird dabei wieder falsch.",
     "Alarm profiles": "Profile, deren Apps den Alarm sehen und Entwarnung geben dürfen",
+    "Alarm arming": "„Anwesend“ und „Abwesend“ in der App zeigen",
+    "Alarm arming help": "Nur einschalten, wenn dein Skript alarm.scharf auswertet, sonst passiert bei „Abwesend“ nichts. Wer in der App umstellt, hat eine Minute zum Gehen; alarm.scharfAb sagt, ab wann es gilt. Ein Skript darf alarm.scharf auch selbst setzen, dann gilt es sofort.",
     "Alarm sensors": "Melder",
     "Shown as": "Raum oder Name in der App",
     "Alarm sensors help": "Melder mit gleichem Namen zählen in der App als eine Stelle. Bewegungs- und Präsenzmelder, Tür- und Fensterkontakte.",

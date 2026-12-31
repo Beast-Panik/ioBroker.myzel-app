@@ -11,6 +11,7 @@ import { Nachrichtenpruefer } from '../basis/schema';
 import { Eimer } from '../basis/schutz';
 import { Bildholer } from './bilder';
 import { GRUNDRISS_SEIT, type Grundriss, planFuer, platz } from './grundriss';
+import { SCHARF_SEIT, Scharf, type Scharfablage } from './scharf';
 import { ALARM_SEIT, Alarm, type Alarmablage, type Alarmeinstellung, type Alarmstand, liesMelder } from './alarm';
 import type { Fernsehkopplung, Hallo, Koppeln, Kopplung, Kopplungsanfrage } from './anmeldetypen';
 import { DARSTELLUNG_SEIT, type Darstellung, alsDarstellung } from './darstellung';
@@ -68,8 +69,8 @@ export interface DienstOptionen {
     neuberechnungMs?: number;
     // Vermittler und Geheimnis, wenn eine Adresse eingetragen ist
     fernzugang?: () => Fernzugang | undefined;
-    // Ohne: kein Alarm
-    alarm?: Alarmeinstellung & { ablage: Alarmablage };
+    // Ohne: kein Alarm. scharf ohne: Die App zeigt nicht, ob er scharf ist
+    alarm?: Alarmeinstellung & { ablage: Alarmablage; scharf?: Scharfablage };
     // Ohne: keiner hochgeladen
     grundriss?: Grundriss;
 }
@@ -145,6 +146,7 @@ export class Dienst implements Anmeldeziel<Hallo> {
     private wetter?: Wetter;
     private wetterfrist?: NodeJS.Timeout;
     private readonly alarm?: Alarm;
+    private readonly scharf?: Scharf;
     private grundriss?: Grundriss;
 
     public constructor(private readonly o: DienstOptionen) {
@@ -159,6 +161,7 @@ export class Dienst implements Anmeldeziel<Hallo> {
             verbindung: appId => this.sitzungen.get(appId)?.sitzung.verbindung,
         });
         this.alarm = o.alarm && this.neuerAlarm(o.alarm);
+        this.scharf = o.alarm?.scharf && this.neuesScharf(o.alarm.scharf);
         this.grundriss = o.grundriss;
         o.katalog.beiAenderung(() => this.vormerken());
         o.katalog.beiApp((appId, objekt) => this.appGeaendert(appId, objekt));
@@ -216,6 +219,8 @@ export class Dienst implements Anmeldeziel<Hallo> {
                 this.alarm.merkeSeit(state.val);
             } else if (id === `${this.o.namespace}.alarm.aktiv`) {
                 this.alarm.setze(state.val === true, state.from.replace(/^system\.adapter\./, ''));
+            } else if (id === `${this.o.namespace}.alarm.scharf`) {
+                this.scharf?.setze(state.val === true, state.from.replace(/^system\.adapter\./, ''));
             }
         }
         // ack=true schreibt der Adapter selbst, wenn ein Hinweis angezeigt wurde
@@ -236,6 +241,7 @@ export class Dienst implements Anmeldeziel<Hallo> {
         await this.anwesenheit.starte(appIds);
         await this.hinweise.starte(appIds);
         await this.alarm?.starte();
+        await this.scharf?.starte();
     }
 
     // Erst nach dem Abonnieren von hinweis.senden, sonst ginge ein Hinweis aus der Zeit dazwischen verloren.
@@ -426,6 +432,7 @@ export class Dienst implements Anmeldeziel<Hallo> {
                 standort: m => handy.standort(m),
                 vorschlag: m => handy.vorschlag(m),
                 entwarnung: m => this.nimmEntwarnung(appId, m.seit as number),
+                scharf: m => this.nimmScharf(appId, m.an as boolean),
             },
             grenzen: this.o.grenzen,
         });
@@ -683,7 +690,38 @@ export class Dienst implements Anmeldeziel<Hallo> {
         if (a?.sitzung === sitzung && a.version >= ALARM_SEIT) {
             a.alarm = this.alarmFuer(profil, a.version);
             this.sendeAlarm(a, a.alarm ? this.alarm?.stand : undefined);
+            this.sendeScharf(a);
         }
+    }
+
+    private neuesScharf(ablage: Scharfablage): Scharf {
+        return new Scharf({
+            ablage,
+            log: this.o.log,
+            melde: () => {
+                for (const a of this.sitzungen.values()) {
+                    if (a.alarm) {
+                        this.sendeScharf(a);
+                    }
+                }
+            },
+        });
+    }
+
+    // Ohne an zeigt die App nichts davon
+    private sendeScharf(a: Angemeldet): void {
+        if (a.version >= SCHARF_SEIT) {
+            a.sitzung.verbindung.sende({ t: 'scharf', ...(a.alarm && this.scharf?.nachricht()) });
+        }
+    }
+
+    private nimmScharf(appId: string, an: boolean): void {
+        const a = this.sitzungen.get(appId);
+        if (!a?.alarm || !this.scharf) {
+            a?.sitzung.verbindung.sendeFehler('rechte');
+            return;
+        }
+        this.scharf.setze(an, `App ${appId}`, true);
     }
 
     private sendeAlarm(a: Angemeldet, stand: Alarmstand | undefined): void {

@@ -85,6 +85,7 @@ async function main(): Promise<void> {
     let bereit!: () => void;
     const laeuft = new Promise<void>(r => (bereit = r));
     let alarmlage = { aktiv: false, seit: 0 };
+    let scharf = { an: false, ab: 0 };
     const server: Server = await starteServer({
         adapterId,
         identitaet,
@@ -115,6 +116,13 @@ async function main(): Promise<void> {
                     return Promise.resolve();
                 },
                 schreibeVerlauf: () => Promise.resolve(),
+            },
+            scharf: {
+                lies: () => Promise.resolve(scharf),
+                schreibe: (an, ab) => {
+                    scharf = { an, ab };
+                    return Promise.resolve();
+                },
             },
         },
         // Etwa GEGENPROBE_VERSIONEN=3 für einen Adapter vor Protokoll 4
@@ -259,6 +267,7 @@ async function main(): Promise<void> {
             }
             return alarmlage;
         },
+        scharf: () => scharf,
         // Wie der Reiter „Grundriss“; ohne datei gelöscht
         grundriss: b => {
             const plan = b.datei === undefined ? undefined : planAusDatei(b.datei);

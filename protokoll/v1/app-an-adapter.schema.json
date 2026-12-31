@@ -20,7 +20,8 @@
     { "$ref": "#/$defs/zonenstand" },
     { "$ref": "#/$defs/standort" },
     { "$ref": "#/$defs/vorschlag" },
-    { "$ref": "#/$defs/entwarnung" }
+    { "$ref": "#/$defs/entwarnung" },
+    { "$ref": "#/$defs/scharf" }
   ],
   "$defs": {
     "hallo": {
@@ -180,6 +181,16 @@
       "properties": {
         "t": { "const": "entwarnung" },
         "seit": { "$ref": "gemeinsam.schema.json#/$defs/zeit" }
+      }
+    },
+    "scharf": {
+      "description": "Ab Version 15: auf Abwesend stellen, mit einer Minute zum Gehen, oder auf Anwesend",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["t", "an"],
+      "properties": {
+        "t": { "const": "scharf" },
+        "an": { "type": "boolean" }
       }
     },
     "angezeigt": {

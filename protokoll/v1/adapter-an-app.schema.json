@@ -14,6 +14,7 @@
     { "$ref": "#/$defs/bild" },
     { "$ref": "#/$defs/hinweis" },
     { "$ref": "#/$defs/alarm" },
+    { "$ref": "#/$defs/scharf" },
     { "$ref": "#/$defs/grundriss" },
     { "$ref": "#/$defs/fehler" }
   ],
@@ -555,6 +556,19 @@
             }
           }
         }
+      }
+    },
+    "scharf": {
+      "description": "Nur ab Protokollversion 15: ob der Alarm scharf ist; ohne an gibt es das für diese App nicht. Nach jeder Anmeldung nach alarm und bei jeder Änderung",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["t"],
+      "dependentRequired": { "ab": ["an", "noch"], "noch": ["ab"] },
+      "properties": {
+        "t": { "const": "scharf" },
+        "an": { "type": "boolean" },
+        "ab": { "description": "Nur wenn an: ab wann er scharf ist", "$ref": "gemeinsam.schema.json#/$defs/zeitstempel" },
+        "noch": { "description": "Millisekunden bis dahin, 0: schon scharf", "type": "integer", "minimum": 0, "maximum": 600000 }
       }
     },
     "grundriss": {

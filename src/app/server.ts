@@ -11,6 +11,7 @@ import { Heimnetz } from '../basis/heimnetz';
 import { Dienst, appPruefer } from './dienst';
 import { type Fernablage, Fernverwaltung } from './fernzugang';
 import type { Alarmablage, Alarmeinstellung } from './alarm';
+import type { Scharfablage } from './scharf';
 import type { Grundriss } from './grundriss';
 import type { Katalog } from './katalog';
 import type { Appablage } from './objekte';
@@ -35,7 +36,7 @@ export interface ServerOptionen {
     // Nur für Tests: ein Adapter, der weniger Protokollversionen spricht
     versionen?: number[];
     // Ohne: kein Alarm
-    alarm?: Alarmeinstellung & { ablage: Alarmablage };
+    alarm?: Alarmeinstellung & { ablage: Alarmablage; scharf?: Scharfablage };
     grundriss?: Grundriss;
     // Ohne: kein Fernzugang
     fernablage?: Fernablage;

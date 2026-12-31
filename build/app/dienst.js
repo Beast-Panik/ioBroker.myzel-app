@@ -47,6 +47,7 @@ var import_schema = require("../basis/schema");
 var import_schutz = require("../basis/schutz");
 var import_bilder = require("./bilder");
 var import_grundriss = require("./grundriss");
+var import_scharf = require("./scharf");
 var import_alarm = require("./alarm");
 var import_darstellung = require("./darstellung");
 var import_handydaten = require("./handydaten");
@@ -79,6 +80,7 @@ const darstellungFuer = (daten, version) => version >= import_darstellung.DARSTE
 class Dienst {
   constructor(o) {
     this.o = o;
+    var _a;
     this.abostelle = new import_werte.Abostelle(o.zustaende);
     this.nachsender = new import_nachsenden.Nachsender(o.zustaende, o.log);
     this.bilder = new import_bilder.Bildholer(o.log);
@@ -88,11 +90,12 @@ class Dienst {
       log: o.log,
       fristMs: o.hinweisFristMs,
       verbindung: (appId) => {
-        var _a;
-        return (_a = this.sitzungen.get(appId)) == null ? void 0 : _a.sitzung.verbindung;
+        var _a2;
+        return (_a2 = this.sitzungen.get(appId)) == null ? void 0 : _a2.sitzung.verbindung;
       }
     });
     this.alarm = o.alarm && this.neuerAlarm(o.alarm);
+    this.scharf = ((_a = o.alarm) == null ? void 0 : _a.scharf) && this.neuesScharf(o.alarm.scharf);
     this.grundriss = o.grundriss;
     o.katalog.beiAenderung(() => this.vormerken());
     o.katalog.beiApp((appId, objekt) => this.appGeaendert(appId, objekt));
@@ -117,6 +120,7 @@ class Dienst {
   wetter;
   wetterfrist;
   alarm;
+  scharf;
   grundriss;
   // Ausschalten im Admin gilt sofort, nicht erst mit der Neuberechnung nach rund 2 s: Danach schreibt der Adapter von
   // der Datenart nichts mehr, auch keinen Standort. Einschalten kommt mit der Neuberechnung und ihrer Prüfung.
@@ -154,6 +158,7 @@ class Dienst {
     return new Map([...this.sitzungen].map(([appId, a]) => [appId, a.sitzung.verbindung.herkunft.weg]));
   }
   geaendert(id, state) {
+    var _a;
     this.abostelle.geaendert(id, state);
     if (id === import_wetter.WETTERQUELLE) {
       this.nimmWetter(state);
@@ -163,6 +168,8 @@ class Dienst {
         this.alarm.merkeSeit(state.val);
       } else if (id === `${this.o.namespace}.alarm.aktiv`) {
         this.alarm.setze(state.val === true, state.from.replace(/^system\.adapter\./, ""));
+      } else if (id === `${this.o.namespace}.alarm.scharf`) {
+        (_a = this.scharf) == null ? void 0 : _a.setze(state.val === true, state.from.replace(/^system\.adapter\./, ""));
       }
     }
     const hinweisFuer = state && !state.ack ? (0, import_objekte.appIdAus)(this.o.namespace, id, "hinweis.senden") : void 0;
@@ -173,7 +180,7 @@ class Dienst {
   // Beim Start ist keine App verbunden, auch wenn der letzte Lauf das nicht mehr schreiben konnte. weg ist leer,
   // solange die App nicht verbunden ist; sonst zeigte der Gerätemanager den alten Weg.
   async starte() {
-    var _a;
+    var _a, _b;
     const appIds = await this.o.ablage.alle();
     for (const appId of appIds) {
       await this.o.ablage.schreibe(appId, { online: false, weg: "" });
@@ -182,6 +189,7 @@ class Dienst {
     await this.anwesenheit.starte(appIds);
     await this.hinweise.starte(appIds);
     await ((_a = this.alarm) == null ? void 0 : _a.starte());
+    await ((_b = this.scharf) == null ? void 0 : _b.starte());
   }
   // Erst nach dem Abonnieren von hinweis.senden, sonst ginge ein Hinweis aus der Zeit dazwischen verloren.
   async holeHinweiseNach() {
@@ -355,7 +363,8 @@ class Dienst {
         zonenstand: (m) => handy.zonenstand(m),
         standort: (m) => handy.standort(m),
         vorschlag: (m) => handy.vorschlag(m),
-        entwarnung: (m) => this.nimmEntwarnung(appId, m.seit)
+        entwarnung: (m) => this.nimmEntwarnung(appId, m.seit),
+        scharf: (m) => this.nimmScharf(appId, m.an)
       },
       grenzen: this.o.grenzen
     });
@@ -585,7 +594,36 @@ class Dienst {
     if ((a == null ? void 0 : a.sitzung) === sitzung && a.version >= import_alarm.ALARM_SEIT) {
       a.alarm = this.alarmFuer(profil, a.version);
       this.sendeAlarm(a, a.alarm ? (_a = this.alarm) == null ? void 0 : _a.stand : void 0);
+      this.sendeScharf(a);
     }
+  }
+  neuesScharf(ablage) {
+    return new import_scharf.Scharf({
+      ablage,
+      log: this.o.log,
+      melde: () => {
+        for (const a of this.sitzungen.values()) {
+          if (a.alarm) {
+            this.sendeScharf(a);
+          }
+        }
+      }
+    });
+  }
+  // Ohne an zeigt die App nichts davon
+  sendeScharf(a) {
+    var _a;
+    if (a.version >= import_scharf.SCHARF_SEIT) {
+      a.sitzung.verbindung.sende({ t: "scharf", ...a.alarm && ((_a = this.scharf) == null ? void 0 : _a.nachricht()) });
+    }
+  }
+  nimmScharf(appId, an) {
+    const a = this.sitzungen.get(appId);
+    if (!(a == null ? void 0 : a.alarm) || !this.scharf) {
+      a == null ? void 0 : a.sitzung.verbindung.sendeFehler("rechte");
+      return;
+    }
+    this.scharf.setze(an, `App ${appId}`, true);
   }
   sendeAlarm(a, stand) {
     const v = a.sitzung.verbindung;

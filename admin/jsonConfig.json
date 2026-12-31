@@ -160,6 +160,12 @@
                     "xs": 12,
                     "md": 6
                 },
+                "alarmscharf": {
+                    "type": "checkbox",
+                    "label": "Alarm arming",
+                    "help": "Alarm arming help",
+                    "xs": 12
+                },
                 "alarmmelder": {
                     "type": "table",
                     "label": "Alarm sensors",

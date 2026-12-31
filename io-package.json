@@ -1,8 +1,12 @@
 {
     "common": {
         "name": "myzel-app",
-        "version": "0.9.5",
+        "version": "0.9.6",
         "news": {
+            "0.9.6": {
+                "en": "Home and away: the app can arm the alarm. New option in the tab \"Alarm\"; the state is in alarm.scharf and alarm.scharfAb, a script evaluates it and may set it as well. Whoever switches in the app has one minute to leave. Protocol 15, needs Myzel Home 0.7.26; older apps notice nothing.",
+                "de": "Anwesend und Abwesend: Die App kann den Alarm scharf schalten. Neue Option im Reiter „Alarm“; der Stand liegt in alarm.scharf und alarm.scharfAb, ein Skript wertet ihn aus und darf ihn auch selbst setzen. Wer in der App umstellt, hat eine Minute zum Gehen. Protokoll 15, braucht Myzel Home 0.7.26; ältere Apps merken davon nichts."
+            },
             "0.9.5": {
                 "en": "Multisensors: the fast PIR motion detection (pir_detection) counts as motion and can be used on a card of its own next to presence.",
                 "de": "Multisensoren: Die schnelle Bewegungsmeldung des PIR (pir_detection) zählt als Bewegung und lässt sich neben der Präsenz auf eine eigene Karte legen."
@@ -214,7 +218,8 @@
         "karten": [],
         "profile": [],
         "alarmmelder": [],
-        "alarmprofile": []
+        "alarmprofile": [],
+        "alarmscharf": false
     },
     "objects": [],
     "instanceObjects": [
@@ -327,6 +332,38 @@
                 "type": "number",
                 "read": true,
                 "write": true,
+                "def": 0
+            },
+            "native": {}
+        },
+        {
+            "_id": "alarm.scharf",
+            "type": "state",
+            "common": {
+                "role": "switch",
+                "name": {
+                    "en": "Alarm armed (away); a script may set it as well",
+                    "de": "Alarm scharf (Abwesend); auch ein Skript darf es setzen"
+                },
+                "type": "boolean",
+                "read": true,
+                "write": true,
+                "def": false
+            },
+            "native": {}
+        },
+        {
+            "_id": "alarm.scharfAb",
+            "type": "state",
+            "common": {
+                "role": "value.time",
+                "name": {
+                    "en": "Armed from this time on; later than now while there is time to leave",
+                    "de": "Scharf ab diesem Zeitpunkt; liegt er noch vor uns, ist Zeit zum Gehen"
+                },
+                "type": "number",
+                "read": true,
+                "write": false,
                 "def": 0
             },
             "native": {}

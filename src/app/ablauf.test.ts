@@ -414,13 +414,13 @@ describe('Ablauf über TLS mit Kopplung und Anmeldung', function () {
 
     it('andere Protokollversion: fehler version mit den unterstützten Versionen und 4002', async () => {
         const g = await verbinde();
-        g.sende({ t: 'hallo', v: 15, app: 'abcdefgh', zugang: neuerZugang(), geraet, neu: true });
+        g.sende({ t: 'hallo', v: 16, app: 'abcdefgh', zugang: neuerZugang(), geraet, neu: true });
         const fehler = await erwarteFehler(g, 'version', SCHLIESSCODE.version);
-        expect(fehler.unterstuetzt).to.deep.equal([3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
+        expect(fehler.unterstuetzt).to.deep.equal([3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]);
         const alt = await verbinde();
         alt.sende({ t: 'koppeln', v: 2, geheimnis: 'A'.repeat(22), name: 'X', geraet });
         expect((await erwarteFehler(alt, 'version', SCHLIESSCODE.version)).unterstuetzt).to.deep.equal([
-            3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14,
+            3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
         ]);
     });
 
@@ -429,6 +429,7 @@ describe('Ablauf über TLS mit Kopplung und Anmeldung', function () {
         const FLUR = 'zigbee.0.flur.occupancy';
         const BUERO = 'zigbee.0.buero.presence';
         const BUERO2 = 'zigbee.0.buero.pir_detection';
+        let scharf = { an: false, ab: 0 };
         let abgelegt: { aktiv: boolean; seit: number; verlauf?: unknown };
         let verlauf: Alarmmeldung[];
         const skript = (name: string, val: ioBroker.StateValue, from = 'system.adapter.javascript.0'): void =>
@@ -455,6 +456,13 @@ describe('Ablauf über TLS mit Kopplung und Anmeldung', function () {
                             },
                             schreibeVerlauf: neu => {
                                 verlauf = neu;
+                                return Promise.resolve();
+                            },
+                        },
+                        scharf: {
+                            lies: () => Promise.resolve({ ...scharf }),
+                            schreibe: (an, ab) => {
+                                scharf = { an, ab };
                                 return Promise.resolve();
                             },
                         },
@@ -614,6 +622,45 @@ describe('Ablauf über TLS mit Kopplung und Anmeldung', function () {
             g.schliesse();
             gast.g.schliesse();
             alt.g.schliesse();
+        });
+
+        it('stellt Abwesend mit Zeit zum Gehen, ein Skript sofort, und sagt es allen Apps mit dem Recht', async () => {
+            u.quelle.profil('gast', familie({ name: 'Gast' }));
+            scharf = { an: true, ab: 1793720000000 };
+            await alarmserver();
+            const { g } = await kopple('familie', 15);
+            const alt = await kopple('familie', 14);
+            const gast = await kopple('gast', 15);
+            const bisScharf = async (x: Gegenstelle): Promise<any> => {
+                for (;;) {
+                    const m = await x.naechste();
+                    if (m.t === 'scharf') {
+                        return m;
+                    }
+                }
+            };
+            expect(await bisScharf(g)).to.deep.equal({ t: 'scharf', an: true, ab: 1793720000000, noch: 0 });
+            expect(await bisScharf(gast.g)).to.deep.equal({ t: 'scharf' });
+            g.sende({ t: 'scharf', an: false });
+            expect(await bisScharf(g)).to.deep.equal({ t: 'scharf', an: false });
+            g.sende({ t: 'scharf', an: true });
+            const m = await bisScharf(g);
+            expect(m.noch).to.be.within(55_000, 60_000);
+            await bis(() => scharf.an);
+            expect(scharf.ab).to.equal(m.ab);
+            // Geht das Handy in dieser Minute, setzt das Skript es noch einmal; die Frist bleibt
+            skript('scharf', true);
+            skript('scharf', false);
+            expect(await bisScharf(g)).to.deep.equal({ t: 'scharf', an: false });
+            skript('scharf', true);
+            expect((await bisScharf(g)).noch).to.equal(0);
+            gast.g.sende({ t: 'scharf', an: false });
+            expect((await gast.g.naechste()).code).to.equal('rechte');
+            await bis(() => scharf.an);
+            expect((await alt.g.alle()).some((x: any) => x.t === 'scharf')).to.equal(false);
+            g.schliesse();
+            alt.g.schliesse();
+            gast.g.schliesse();
         });
 
         it('bleibt für ältere Apps und andere Profile unsichtbar, auch die Entwarnung', async () => {

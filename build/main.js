@@ -198,7 +198,12 @@ class MyzelApp extends utils.Adapter {
       nachlaufMs: this.config.nachlaufMin * 6e4,
       textLaenge: this.config.textLaenge,
       hinweisFristMs: this.config.hinweisFristMin * 6e4,
-      alarm: { melder: this.config.alarmmelder, profile: this.config.alarmprofile, ablage: this.alarmablage() },
+      alarm: {
+        melder: this.config.alarmmelder,
+        profile: this.config.alarmprofile,
+        ablage: this.alarmablage(),
+        scharf: this.config.alarmscharf ? this.scharfablage() : void 0
+      },
       grundriss: Array.isArray(grundriss) ? void 0 : grundriss,
       fernablage: { lies: () => this.liesFernzugang(), schreibe: (e) => this.schreibeFernzugang(e) },
       fernVerbunden: (ja) => void this.setStateAsync("info.fernzugang", ja, true)
@@ -220,9 +225,11 @@ class MyzelApp extends utils.Adapter {
       adminOhneAnmeldung: () => this.adminOhneAnmeldung()
     };
     await this.subscribeStatesAsync("alarm.*");
-    const alarm = await this.getStateAsync("alarm.aktiv");
-    if (alarm && !alarm.ack) {
-      server.geaendert(`${this.namespace}.alarm.aktiv`, alarm);
+    for (const id of ["alarm.aktiv", "alarm.scharf"]) {
+      const state = await this.getStateAsync(id);
+      if (state && !state.ack) {
+        server.geaendert(`${this.namespace}.${id}`, state);
+      }
     }
     await this.subscribeStatesAsync("apps.*.hinweis.senden");
     await server.dienst.holeHinweiseNach();
@@ -284,6 +291,21 @@ class MyzelApp extends utils.Adapter {
       },
       schreibeVerlauf: async (verlauf) => {
         await this.setStateAsync("alarm.verlauf", JSON.stringify(verlauf), true);
+      }
+    };
+  }
+  scharfablage() {
+    return {
+      lies: async () => {
+        var _a, _b;
+        return {
+          an: ((_a = await this.getStateAsync("alarm.scharf")) == null ? void 0 : _a.val) === true,
+          ab: Number((_b = await this.getStateAsync("alarm.scharfAb")) == null ? void 0 : _b.val) || 0
+        };
+      },
+      schreibe: async (an, ab) => {
+        await this.setStateAsync("alarm.scharfAb", ab, true);
+        await this.setStateAsync("alarm.scharf", an, true);
       }
     };
   }

@@ -42,6 +42,7 @@ describe('Paket', () => {
             'profile',
             'alarmmelder',
             'alarmprofile',
+            'alarmscharf',
         ]);
         expect(ioPaket.native.karten).to.deep.equal([]);
         expect(ioPaket.native.profile).to.deep.equal([]);

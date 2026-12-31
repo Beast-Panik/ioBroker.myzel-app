@@ -5,7 +5,7 @@
   "$defs": {
     "version": {
       "description": "Protokollversion. Die App sendet die neueste, die sie kennt; der Adapter antwortet in dieser oder lehnt mit fehler version ab. 3 bringt die Karten statt einzelner Datenpunkte, 4 die Nachricht auswahl, 5 die Etagen und die feste Reihenfolge der Räume, 6 den Fernzugang über einen Vermittler, 7 die Zonen und den Standort, 8 Art und Alter der Messwerte und ob ein Gerät erreichbar ist, 9 Karten, die nicht unter „Gerade an“ zählen, 10 das Wetter, 11 Medienkarten mit ihren Bildern, 12 die Kopplung mit Code für Fernseher, 13 den Alarm, 14 den Grundriss und den Verlauf des Alarms",
-      "enum": [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+      "enum": [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
     },
     "kennung": {
       "description": "ID von Profilen, Karten und Etagen",

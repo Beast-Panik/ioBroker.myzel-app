@@ -46,6 +46,7 @@ const gueltigAnAdapter: Record<string, unknown>[] = [
     { t: 'vorschlag', breite: 50.941303, laenge: 6.958304, genauigkeit: 12, zeit },
     { t: 'angezeigt', id: 'Ab3_-xY9' },
     { t: 'entwarnung', seit: zeit },
+    { t: 'scharf', an: true },
     { t: 'anfrage', v: 12, art: 'fernseher', zusage: zugang, name: 'Fernseher', geraet },
     { t: 'aufdecken', n: 'b'.repeat(22) },
 ];
@@ -63,8 +64,9 @@ const ungueltigAnAdapter: [string, Record<string, unknown>][] = [
     ['Anfrage anderer Art', { t: 'anfrage', v: 12, art: 'handy', zusage: zugang, name: 'X', geraet }],
     ['Zufallszahl zu kurz', { t: 'aufdecken', n: 'b'.repeat(21) }],
     ['Entwarnung ohne Zeit', { t: 'entwarnung' }],
+    ['Scharf ohne Richtung', { t: 'scharf' }],
     ['Bild ohne Karte', { t: 'bild', n: 3 }],
-    ['Version 15', { t: 'hallo', v: 15, app: 'abcdefgh', zugang, geraet }],
+    ['Version 16', { t: 'hallo', v: 16, app: 'abcdefgh', zugang, geraet }],
     ['Zone mit belegter ID letzte', { t: 'zone', id: 'letzte', drin: true, zeit }],
     ['Zone mit Großbuchstaben', { t: 'zone', id: 'Zuhause', drin: true, zeit }],
     ['Zone mit Ziffer vorn', { t: 'zone', id: '1a', drin: true, zeit }],
@@ -184,7 +186,7 @@ const gueltigAnApp: Record<string, unknown>[] = [
         ],
     },
     { ...rechte([]), handydaten: { ...handydaten, zonen: false, standort: true }, zonen: [] },
-    { t: 'fehler', code: 'version', unterstuetzt: [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14] },
+    { t: 'fehler', code: 'version', unterstuetzt: [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] },
     { t: 'werte', werte: { 'zigbee.0.lampe.state': { val: true, ack: true, ts: zeit }, 'x.0.leer': null } },
     { t: 'alarm' },
     {

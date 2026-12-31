@@ -1,6 +1,6 @@
 {
   "name": "iobroker.myzel-app",
-  "version": "0.9.5",
+  "version": "0.9.6",
   "private": true,
   "description": "Verbindet die Myzel-App mit ioBroker",
   "author": {

@@ -11,6 +11,8 @@ import { PROFILBEFEHLE, Profilseite } from './admin/profilseite';
 import { RAUMBEFEHLE, Raumseite } from './admin/raumseite';
 import { ZONENBEFEHLE, Zonenseite } from './admin/zonenseite';
 import { type Alarmablage, liesMelder } from './app/alarm';
+import type { Scharfablage } from './app/scharf';
+
 import { type Grundrissablage, alsGrundriss } from './app/grundriss';
 import { type Ferneinstellung, istVermittleradresse } from './app/fernzugang';
 import { Katalog } from './app/katalog';
@@ -177,7 +179,12 @@ class MyzelApp extends utils.Adapter {
             nachlaufMs: this.config.nachlaufMin * 60_000,
             textLaenge: this.config.textLaenge,
             hinweisFristMs: this.config.hinweisFristMin * 60_000,
-            alarm: { melder: this.config.alarmmelder, profile: this.config.alarmprofile, ablage: this.alarmablage() },
+            alarm: {
+                melder: this.config.alarmmelder,
+                profile: this.config.alarmprofile,
+                ablage: this.alarmablage(),
+                scharf: this.config.alarmscharf ? this.scharfablage() : undefined,
+            },
             grundriss: Array.isArray(grundriss) ? undefined : grundriss,
             fernablage: { lies: () => this.liesFernzugang(), schreibe: e => this.schreibeFernzugang(e) },
             fernVerbunden: ja => void this.setStateAsync('info.fernzugang', ja, true),
@@ -199,10 +206,12 @@ class MyzelApp extends utils.Adapter {
             adminOhneAnmeldung: () => this.adminOhneAnmeldung(),
         };
         await this.subscribeStatesAsync('alarm.*');
-        // Zwischen dem Lesen beim Start und dem Abonnieren kann ein Skript ausgelöst haben
-        const alarm = await this.getStateAsync('alarm.aktiv');
-        if (alarm && !alarm.ack) {
-            server.geaendert(`${this.namespace}.alarm.aktiv`, alarm);
+        // Zwischen dem Lesen beim Start und dem Abonnieren kann ein Skript geschrieben haben
+        for (const id of ['alarm.aktiv', 'alarm.scharf']) {
+            const state = await this.getStateAsync(id);
+            if (state && !state.ack) {
+                server.geaendert(`${this.namespace}.${id}`, state);
+            }
         }
         await this.subscribeStatesAsync('apps.*.hinweis.senden');
         await server.dienst.holeHinweiseNach();
@@ -263,6 +272,19 @@ class MyzelApp extends utils.Adapter {
             },
             schreibeVerlauf: async verlauf => {
                 await this.setStateAsync('alarm.verlauf', JSON.stringify(verlauf), true);
+            },
+        };
+    }
+
+    private scharfablage(): Scharfablage {
+        return {
+            lies: async () => ({
+                an: (await this.getStateAsync('alarm.scharf'))?.val === true,
+                ab: Number((await this.getStateAsync('alarm.scharfAb'))?.val) || 0,
+            }),
+            schreibe: async (an, ab) => {
+                await this.setStateAsync('alarm.scharfAb', ab, true);
+                await this.setStateAsync('alarm.scharf', an, true);
             },
         };
     }
