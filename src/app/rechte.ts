@@ -207,7 +207,7 @@ export function wertart(id: string, m: Merkmale): Wertart | undefined {
         return 'technik';
     }
     if (m.type === 'boolean') {
-        if (rolle.startsWith('sensor.motion') || /^(occupancy|presence|motion)(_\d+)?$/.test(letztes)) {
+        if (rolle.startsWith('sensor.motion') || /^(pir_detection|(occupancy|presence|motion)(_\d+)?)$/.test(letztes)) {
             return 'bewegung';
         }
         if (rolle === 'sensor.window' || rolle === 'sensor.door' || rolle === 'sensor.contact') {

@@ -637,6 +637,8 @@ describe('Art und Erreichbarkeit (Protokoll 8)', () => {
         ['z.0.a.occupancy_10', { type: 'boolean', role: 'state' }, 'bewegung'],
         ['z.0.a.presence_event', { type: 'boolean', role: 'state' }, undefined],
         ['z.0.a.presence', { type: 'boolean', role: 'state' }, 'bewegung'],
+        ['z.0.a.pir_detection', { type: 'boolean', role: 'state' }, 'bewegung'],
+        ['z.0.a.pir_detection_interval', { type: 'number', role: 'state' }, undefined],
         ['z.0.a.opened', { type: 'boolean', role: 'sensor.window' }, 'offen'],
         ['z.0.a.contact', { type: 'boolean', role: 'state' }, undefined],
         ['z.0.a.temperature', { type: 'number', role: 'value.temperature', unit: '°C' }, 'temperatur'],

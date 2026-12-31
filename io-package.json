@@ -1,8 +1,12 @@
 {
     "common": {
         "name": "myzel-app",
-        "version": "0.9.4",
+        "version": "0.9.5",
         "news": {
+            "0.9.5": {
+                "en": "Multisensors: the fast PIR motion detection (pir_detection) counts as motion and can be used on a card of its own next to presence.",
+                "de": "Multisensoren: Die schnelle Bewegungsmeldung des PIR (pir_detection) zählt als Bewegung und lässt sich neben der Präsenz auf eine eigene Karte legen."
+            },
             "0.9.4": {
                 "en": "Rotate the floor plan: a button in the tab \"Floor plan\" turns the plan by 90° each time, for all apps and without losing the assignment.",
                 "de": "Grundriss drehen: Im Reiter „Grundriss“ dreht ein Knopf den Plan um je 90°, für alle Apps und ohne die Zuordnung zu verlieren."

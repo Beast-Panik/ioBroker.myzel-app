@@ -121,6 +121,10 @@ Test-ioBroker: siehe `dev/docker-compose.yml` im Hauptrepository.
 
 ## Changelog
 
+### 0.9.5
+
+Multisensoren: Die schnelle Bewegungsmeldung des PIR (`pir_detection`) zählt als Bewegung und lässt sich neben der Präsenz auf eine eigene Karte legen.
+
 ### 0.9.4
 
 Grundriss drehen: Im Reiter „Grundriss“ dreht ein Knopf den Plan um je 90°, für alle Apps und ohne die Zuordnung zu verlieren.
