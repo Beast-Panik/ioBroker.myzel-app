@@ -17,7 +17,7 @@ describe('Nachrichtenpruefer', () => {
     });
 
     it('prüft die Version bei hallo und koppeln vor dem Schema', () => {
-        expect(lies({ t: 'hallo', v: 13 })).to.deep.equal({ art: 'version', v: 13 });
+        expect(lies({ t: 'hallo', v: 15 })).to.deep.equal({ art: 'version', v: 15 });
         expect(lies({ t: 'koppeln', v: 2, geheimnis: 'x' })).to.deep.equal({ art: 'version', v: 2 });
         expect(lies({ t: 'hallo', v: '2' }).art).to.equal('ungueltig');
         expect(lies({ t: 'abo', ids: [], v: 2 }).art).to.equal('ungueltig');

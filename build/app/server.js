@@ -64,7 +64,9 @@ async function starteServer(o) {
     hinweisFristMs: o.hinweisFristMs,
     grenzen: o.grenzen,
     neuberechnungMs: o.neuberechnungMs,
-    fernzugang: () => fern == null ? void 0 : fern.zugang()
+    fernzugang: () => fern == null ? void 0 : fern.zugang(),
+    alarm: o.alarm,
+    grundriss: o.grundriss
   });
   await dienst.starte();
   const anmeldung = new import_anmeldung.Anmeldung({

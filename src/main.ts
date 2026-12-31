@@ -4,11 +4,14 @@ import { type Betrieb, Geraete, Verwaltung, adminOffen } from './admin/geraete';
 import type { Ablehnung } from './admin/eintraege';
 import { FERNBEFEHLE, type Fernbetrieb, Fernseite } from './admin/fernseite';
 import { FERNSEHBEFEHLE, Fernsehseite } from './admin/fernsehseite';
+import { GRUNDRISSBEFEHLE, Grundrissseite } from './admin/grundrissseite';
 import { KARTENBEFEHLE, Kartenseite } from './admin/kartenseite';
 import { KOPPLUNGSBEFEHLE, Kopplungsseite } from './admin/kopplungsseite';
 import { PROFILBEFEHLE, Profilseite } from './admin/profilseite';
 import { RAUMBEFEHLE, Raumseite } from './admin/raumseite';
 import { ZONENBEFEHLE, Zonenseite } from './admin/zonenseite';
+import { type Alarmablage, liesMelder } from './app/alarm';
+import { type Grundrissablage, alsGrundriss } from './app/grundriss';
 import { type Ferneinstellung, istVermittleradresse } from './app/fernzugang';
 import { Katalog } from './app/katalog';
 import { IoBrokerAblage, IoBrokerQuelle, appIdAus } from './app/objekte';
@@ -27,7 +30,16 @@ import { automatischeAdressen } from './basis/heimnetz';
 const PRODUKT = 'myzel-app';
 const IDENTITAET = 'identitaet';
 const FERNZUGANG = 'fernzugang';
+const GRUNDRISS = 'grundriss';
 const pruefeAdapterId = erstellePruefer({ $ref: `${gemeinsam.$id}#/$defs/adapterId` }, [gemeinsam]);
+
+function alsJson(roh: unknown): unknown {
+    try {
+        return JSON.parse(String(roh));
+    } catch {
+        return undefined;
+    }
+}
 
 class MyzelApp extends utils.Adapter {
     private server?: Server;
@@ -83,6 +95,18 @@ class MyzelApp extends utils.Adapter {
             [KARTENBEFEHLE, new Kartenseite(seite)],
             [PROFILBEFEHLE, new Profilseite(seite)],
             [RAUMBEFEHLE, new Raumseite(seite)],
+            [
+                GRUNDRISSBEFEHLE,
+                new Grundrissseite({
+                    namespace: this.namespace,
+                    katalog: () => this.katalog,
+                    ablage: this.grundrissablage(),
+                    // Mängel nennt schon der Start
+                    stellen: () => [...new Set(liesMelder(this.config.alarmmelder).map(m => m.ort))],
+                    geaendert: g => this.server?.dienst.grundrissGeaendert(g),
+                    log: this.log,
+                }),
+            ],
             [FERNBEFEHLE, new Fernseite({ namespace: this.namespace, betrieb: () => this.fernbetrieb() })],
             [
                 ZONENBEFEHLE,
@@ -134,6 +158,11 @@ class MyzelApp extends utils.Adapter {
         for (const mangel of kartenmaengel(katalog)) {
             this.log.warn(mangel);
         }
+        const roh = await this.grundrissablage().lies();
+        const grundriss = roh === undefined ? undefined : alsGrundriss(roh);
+        if (Array.isArray(grundriss)) {
+            this.log.warn(`Grundriss unbrauchbar, die Apps bekommen keinen: ${grundriss.join('; ')}`);
+        }
         const server = await starteServer({
             adapterId: identitaet.adapterId,
             namespace: this.namespace,
@@ -148,6 +177,8 @@ class MyzelApp extends utils.Adapter {
             nachlaufMs: this.config.nachlaufMin * 60_000,
             textLaenge: this.config.textLaenge,
             hinweisFristMs: this.config.hinweisFristMin * 60_000,
+            alarm: { melder: this.config.alarmmelder, profile: this.config.alarmprofile, ablage: this.alarmablage() },
+            grundriss: Array.isArray(grundriss) ? undefined : grundriss,
             fernablage: { lies: () => this.liesFernzugang(), schreibe: e => this.schreibeFernzugang(e) },
             fernVerbunden: ja => void this.setStateAsync('info.fernzugang', ja, true),
         });
@@ -167,6 +198,12 @@ class MyzelApp extends utils.Adapter {
             ablage,
             adminOhneAnmeldung: () => this.adminOhneAnmeldung(),
         };
+        await this.subscribeStatesAsync('alarm.*');
+        // Zwischen dem Lesen beim Start und dem Abonnieren kann ein Skript ausgelöst haben
+        const alarm = await this.getStateAsync('alarm.aktiv');
+        if (alarm && !alarm.ack) {
+            server.geaendert(`${this.namespace}.alarm.aktiv`, alarm);
+        }
         await this.subscribeStatesAsync('apps.*.hinweis.senden');
         await server.dienst.holeHinweiseNach();
         // Gibt es myzel-displays nicht, kommt hier nie etwas an
@@ -187,6 +224,16 @@ class MyzelApp extends utils.Adapter {
     // Die Seiten in den Reitern Karten, Räume, Profile, Fernzugang und Zonen (admin/jsonConfig.json) und im Dialog zum
     // Koppeln
     private async beantworte(obj: ioBroker.Message): Promise<void> {
+        if (obj?.command === 'alarmprofile' && obj.callback) {
+            const profile = this.katalog?.alleProfile() ?? [];
+            this.sendTo(
+                obj.from,
+                obj.command,
+                profile.map(([value, p]) => ({ value, label: p.name })),
+                obj.callback,
+            );
+            return;
+        }
         const seite = this.seiten.find(([befehle]) => befehle.includes(obj?.command))?.[1];
         if (!obj?.callback || !seite) {
             return;
@@ -199,6 +246,43 @@ class MyzelApp extends utils.Adapter {
             antwort = { fehler: 'gescheitert', einzelheiten: [(fehler as Error).message] } satisfies Ablehnung;
         }
         this.sendTo(obj.from, obj.command, antwort ?? null, obj.callback);
+    }
+
+    private alarmablage(): Alarmablage {
+        return {
+            lies: async () => ({
+                aktiv: (await this.getStateAsync('alarm.aktiv'))?.val === true,
+                seit: Number((await this.getStateAsync('alarm.seit'))?.val) || 0,
+                verlauf: alsJson((await this.getStateAsync('alarm.verlauf'))?.val),
+            }),
+            schreibe: async (aktiv, seit) => {
+                if (aktiv) {
+                    await this.setStateAsync('alarm.seit', seit, true);
+                }
+                await this.setStateAsync('alarm.aktiv', aktiv, true);
+            },
+            schreibeVerlauf: async verlauf => {
+                await this.setStateAsync('alarm.verlauf', JSON.stringify(verlauf), true);
+            },
+        };
+    }
+
+    // Eigenes Objekt wie identitaet: Eine alte Admin-Seite schriebe sonst beim Speichern den vorigen Plan zurück
+    private grundrissablage(): Grundrissablage {
+        return {
+            lies: async () => (await this.getObjectAsync(GRUNDRISS))?.native,
+            schreibe: async g => {
+                if (g) {
+                    await this.setObjectAsync(GRUNDRISS, {
+                        type: 'config',
+                        common: { name: { de: 'Grundriss für die Apps', en: 'Floor plan for the apps' } },
+                        native: g,
+                    });
+                } else if (await this.getObjectAsync(GRUNDRISS)) {
+                    await this.delObjectAsync(GRUNDRISS);
+                }
+            },
+        };
     }
 
     private async liesUebersicht(ablage: IoBrokerAblage, katalog: Katalog): Promise<Uebersicht> {

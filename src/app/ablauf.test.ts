@@ -1,3 +1,6 @@
+import type { Alarmmeldung } from './alarm';
+import { type Plan, planAusDatei } from './grundriss';
+import { BEISPIELPLAN } from '../../test/beispielplan';
 import { expect } from 'chai';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
@@ -23,7 +26,7 @@ import { erzeugeIdentitaet, fingerabdruck } from '../basis/zertifikat';
 import type { Fernablage, Ferneinstellung } from './fernzugang';
 import type { AppDaten, Handydaten } from './objekte';
 import type { Karte, Profil } from './rechte';
-import { type Server, starteServer } from './server';
+import { type Server, type ServerOptionen, starteServer } from './server';
 import { WETTERQUELLE } from './wetter';
 
 interface Umgebung {
@@ -122,7 +125,14 @@ describe('Ablauf über TLS mit Kopplung und Anmeldung', function () {
             hinweisFristMs = HINWEISFRIST_MS,
             nachlaufMs = NACHLAUF_MS,
             fernablage,
-        }: { ablage?: Speicherablage; hinweisFristMs?: number; nachlaufMs?: number; fernablage?: Fernablage } = {},
+            alarm,
+        }: {
+            ablage?: Speicherablage;
+            hinweisFristMs?: number;
+            nachlaufMs?: number;
+            fernablage?: Fernablage;
+            alarm?: ServerOptionen['alarm'];
+        } = {},
     ): Promise<void> {
         await u?.server.beende();
         const log: string[] = [];
@@ -152,6 +162,7 @@ describe('Ablauf über TLS mit Kopplung und Anmeldung', function () {
             hinweisFristMs,
             namespace: NAMESPACE,
             fernablage,
+            alarm,
         });
         await laeuft;
         quelle.beiAenderung = (id, state) => server.geaendert(id, state);
@@ -403,14 +414,228 @@ describe('Ablauf über TLS mit Kopplung und Anmeldung', function () {
 
     it('andere Protokollversion: fehler version mit den unterstützten Versionen und 4002', async () => {
         const g = await verbinde();
-        g.sende({ t: 'hallo', v: 13, app: 'abcdefgh', zugang: neuerZugang(), geraet, neu: true });
+        g.sende({ t: 'hallo', v: 15, app: 'abcdefgh', zugang: neuerZugang(), geraet, neu: true });
         const fehler = await erwarteFehler(g, 'version', SCHLIESSCODE.version);
-        expect(fehler.unterstuetzt).to.deep.equal([3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+        expect(fehler.unterstuetzt).to.deep.equal([3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
         const alt = await verbinde();
         alt.sende({ t: 'koppeln', v: 2, geheimnis: 'A'.repeat(22), name: 'X', geraet });
         expect((await erwarteFehler(alt, 'version', SCHLIESSCODE.version)).unterstuetzt).to.deep.equal([
-            3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
+            3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14,
         ]);
+    });
+
+    describe('Alarm', () => {
+        const TUER = 'zigbee.0.tuer.offen';
+        const FLUR = 'zigbee.0.flur.occupancy';
+        const BUERO = 'zigbee.0.buero.presence';
+        const BUERO2 = 'zigbee.0.buero.pir_detection';
+        let abgelegt: { aktiv: boolean; seit: number; verlauf?: unknown };
+        let verlauf: Alarmmeldung[];
+        const skript = (name: string, val: ioBroker.StateValue, from = 'system.adapter.javascript.0'): void =>
+            u.server.geaendert(`${NAMESPACE}.alarm.${name}`, { val, ack: false, ts: 1, lc: 1, from });
+        const alarmserver = (lief: typeof abgelegt = { aktiv: false, seit: 0 }): Promise<void> => {
+            abgelegt = lief;
+            return starte(
+                {},
+                {
+                    alarm: {
+                        melder: [
+                            { ort: 'Eingangstür', id: TUER },
+                            { ort: 'Flur', id: FLUR },
+                            { ort: 'Büro', id: BUERO },
+                            { ort: ' Büro ', id: BUERO2 },
+                            { ort: '', id: BUERO },
+                        ],
+                        profile: ['familie'],
+                        ablage: {
+                            lies: () => Promise.resolve({ ...abgelegt }),
+                            schreibe: (aktiv, seit) => {
+                                abgelegt = { aktiv, seit: aktiv ? seit : abgelegt.seit };
+                                return Promise.resolve();
+                            },
+                            schreibeVerlauf: neu => {
+                                verlauf = neu;
+                                return Promise.resolve();
+                            },
+                        },
+                    },
+                },
+            );
+        };
+        beforeEach(async () => {
+            await alarmserver();
+            u.quelle
+                .datenpunkt(FLUR, { type: 'boolean' }, false)
+                .datenpunkt(BUERO, { type: 'boolean' }, false)
+                .datenpunkt(BUERO2, { type: 'boolean' });
+        });
+        // Bis zur Nachricht, auf die es ankommt; der erste Stand kann noch ohne Zeiten sein
+        async function bisAlarm(g: Gegenstelle, passt: (m: any) => boolean): Promise<any> {
+            for (let i = 0; i < 5; i++) {
+                const m = await g.naechste();
+                expect(m.t).to.equal('alarm');
+                if (passt(m)) {
+                    return m;
+                }
+            }
+            throw new Error('kein passender Alarm');
+        }
+
+        it('zeigt Auslösen, Bewegung und Entwarnung, Melder eines Orts zusammen', async () => {
+            const { g } = await kopple('familie', 13);
+            expect(await g.naechste()).to.deep.equal({ t: 'alarm' });
+            const seit = Date.now() - 60_000;
+            skript('seit', seit);
+            skript('aktiv', true);
+            const erster = await bisAlarm(g, m => m.stellen[1].zeit !== undefined);
+            expect(erster.seit).to.equal(seit);
+            const ruhig = { art: 'bewegung', jetzt: false, zeit: 1793720000000 };
+            expect(erster.stellen).to.deep.equal([
+                { name: 'Eingangstür', art: 'bewegung', jetzt: false, zeit: 1793720000000 },
+                { name: 'Flur', ...ruhig },
+                { name: 'Büro', ...ruhig },
+            ]);
+            u.quelle.extern(BUERO2, true, true, seit + 1000);
+            expect((await g.naechste()).stellen[2]).to.deep.equal({
+                name: 'Büro',
+                art: 'bewegung',
+                jetzt: true,
+                zeit: seit + 1000,
+            });
+            // Der andere Melder im Büro hört auf, der erste sieht noch jemanden
+            u.quelle.extern(BUERO, false, true, seit + 2000);
+            u.quelle.extern(BUERO2, false, true, seit + 3000);
+            expect((await g.naechste()).stellen[2]).to.include({ jetzt: false, zeit: seit + 3000 });
+            expect(abgelegt).to.deep.equal({ aktiv: true, seit });
+
+            g.sende({ t: 'entwarnung', seit: seit - 5 });
+            g.sende({ t: 'entwarnung', seit });
+            expect(await g.naechste()).to.deep.equal({ t: 'alarm' });
+            await bis(() => !abgelegt.aktiv && u.quelle.abonniert.size === 0);
+            // Kommt das eigene Schreiben verspätet zurück, bleibt es bei der Entwarnung
+            skript('aktiv', true, `system.adapter.${NAMESPACE}`);
+            expect(await g.alle()).to.deep.equal([]);
+            g.schliesse();
+        });
+
+        it('erkennt eine Tür an ihrer Rolle und beendet den Alarm auch aus einem Skript', async () => {
+            u.quelle.datenpunkt(TUER, { type: 'boolean', role: 'sensor.door' }, false);
+            await u.server.dienst.starte();
+            const { g } = await kopple('familie', 13);
+            await g.naechste();
+            skript('aktiv', true);
+            const m = await bisAlarm(g, a => a.stellen[0].zeit !== undefined);
+            expect(m.stellen[0].art).to.equal('offen');
+            expect(m.seit).to.be.closeTo(Date.now(), 2000);
+            skript('aktiv', false);
+            expect(await g.naechste()).to.deep.equal({ t: 'alarm' });
+            g.schliesse();
+        });
+
+        it('läuft nach einem Neustart des Adapters weiter, eine neue App sieht ihn gleich', async () => {
+            await alarmserver({ aktiv: true, seit: 1793720000000 });
+            const { g } = await kopple('familie', 13);
+            expect((await g.naechste()).seit).to.equal(1793720000000);
+            g.schliesse();
+        });
+
+        it('führt ab Version 14 den Verlauf, wiederholte Meldungen einer Stelle in einem Eintrag', async () => {
+            const { g } = await kopple('familie', 14);
+            const alt = await kopple('familie', 13);
+            expect(await g.naechste()).to.deep.equal({ t: 'grundriss' });
+            expect(await g.naechste()).to.deep.equal({ t: 'alarm' });
+            const seit = Date.now() - 60_000;
+            skript('seit', seit);
+            skript('aktiv', true);
+            await bisAlarm(g, m => m.stellen[1].zeit !== undefined);
+            u.quelle.extern(FLUR, true, true, seit + 1000);
+            u.quelle.extern(FLUR, false, true, seit + 2000);
+            u.quelle.extern(FLUR, true, true, seit + 3000);
+            u.quelle.extern(FLUR, false, true, seit + 4000);
+            u.quelle.extern(BUERO, true, true, seit + 5000);
+            u.quelle.extern(FLUR, true, true, seit + 6000);
+            const erwartet = [
+                { nr: 1, name: 'Flur', art: 'bewegung', von: seit + 1000, bis: seit + 4000 },
+                { nr: 2, name: 'Büro', art: 'bewegung', von: seit + 5000 },
+                { nr: 3, name: 'Flur', art: 'bewegung', von: seit + 6000 },
+            ];
+            await bis(() => verlauf.length === 3);
+            const nachrichten = await g.alle();
+            expect((nachrichten.at(-1) as any).verlauf).to.deep.equal(erwartet);
+            for (const m of await alt.g.alle()) {
+                expect(m).to.not.have.property('verlauf');
+            }
+            g.sende({ t: 'entwarnung', seit });
+            await bis(() => !abgelegt.aktiv);
+            expect(verlauf).to.deep.equal(erwartet);
+            g.schliesse();
+            alt.g.schliesse();
+        });
+
+        it('setzt den Verlauf nach einem Neustart fort und verwirft einen beschädigten', async () => {
+            const seit = Date.now() - 60_000;
+            const eintrag = { nr: 4, name: 'Flur', art: 'bewegung', von: seit + 1, bis: seit + 2 };
+            await alarmserver({ aktiv: true, seit, verlauf: [eintrag] });
+            const { g } = await kopple('familie', 14);
+            await g.naechste();
+            expect((await g.naechste()).verlauf).to.deep.equal([eintrag]);
+            g.schliesse();
+            await alarmserver({ aktiv: true, seit, verlauf: [{ ...eintrag, nr: 'x' }] });
+            const neu = await kopple('familie', 14);
+            await neu.g.naechste();
+            expect((await neu.g.naechste()).verlauf).to.deep.equal([]);
+            neu.g.schliesse();
+        });
+
+        it('schickt den Grundriss nur an gewählte Profile und ordnet die Melder darin ein', async () => {
+            u.quelle.profil('gast', familie({ name: 'Gast' }));
+            const { g } = await kopple('familie', 14);
+            const gast = await kopple('gast', 14);
+            const alt = await kopple('familie', 13);
+            for (const x of [g, gast.g]) {
+                expect(await x.naechste()).to.deep.equal({ t: 'grundriss' });
+                await x.naechste();
+            }
+            await alt.g.naechste();
+            const plan = planAusDatei(BEISPIELPLAN) as Plan;
+            const grundriss = { plan, raeume: {}, stellen: {}, profile: ['familie'], drehung: 0 };
+            u.server.dienst.grundrissGeaendert(grundriss);
+            const m = await g.naechste();
+            expect(m.t).to.equal('grundriss');
+            expect(m.plan.breite).to.equal(plan.breite);
+            expect(await g.naechste()).to.deep.equal({ t: 'alarm' });
+            skript('aktiv', true);
+            const a = await bisAlarm(g, () => true);
+            expect(a.stellen.map((s: any) => s.raum ?? s.tuer)).to.deep.equal(['eingang', 'flur', 'buero']);
+            for (const x of [...(await gast.g.alle()), ...(await alt.g.alle())]) {
+                expect(x.t).to.not.equal('grundriss');
+                expect(JSON.stringify(x)).to.not.contain('"raum"');
+            }
+            g.schliesse();
+            gast.g.schliesse();
+            alt.g.schliesse();
+        });
+
+        it('bleibt für ältere Apps und andere Profile unsichtbar, auch die Entwarnung', async () => {
+            u.quelle.profil('gast', familie({ name: 'Gast' }));
+            const alt = await kopple('familie', 12);
+            const gast = await kopple('gast', 13);
+            expect(await gast.g.naechste()).to.deep.equal({ t: 'alarm' });
+            const seit = Date.now() - 1000;
+            skript('seit', seit);
+            skript('aktiv', true);
+            await bis(() => abgelegt.aktiv);
+            gast.g.sende({ t: 'entwarnung', seit });
+            expect(await gast.g.naechste()).to.deep.equal({ t: 'fehler', code: 'rechte' });
+            expect(await alt.g.alle()).to.deep.equal([]);
+            expect(abgelegt.aktiv).to.equal(true);
+            // Mit dem richtigen Profil erfährt die App vom laufenden Alarm
+            await u.ablage.aendere(gast.appId, { profil: 'familie' });
+            u.quelle.app(gast.appId, u.ablage.apps.get(gast.appId));
+            expect((await gast.g.naechste()).seit).to.equal(seit);
+            alt.g.schliesse();
+            gast.g.schliesse();
+        });
     });
 
     it('Wetter nur für Apps ab Version 10, eine Änderung kommt als neue Rechte, ohne Wetter fehlt es', async () => {

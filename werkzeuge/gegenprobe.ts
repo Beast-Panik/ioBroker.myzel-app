@@ -3,6 +3,7 @@
 // auf stdout. Dazu prüft „pruefe“ beliebige Nachrichten mit denselben Schemata wie der Adapter.
 import readline from 'node:readline';
 import { adapterPruefer, appPruefer } from '../src/app/dienst';
+import { planAusDatei } from '../src/app/grundriss';
 import type { Profil } from '../src/app/rechte';
 import { type Server, starteServer } from '../src/app/server';
 import { adapterSchluessel, neuesFerngeheimnis, vermittlerHash } from '../src/basis/fernschluessel';
@@ -45,6 +46,8 @@ async function main(): Promise<void> {
             21.5,
         )
         .datenpunkt('zigbee.0.tuer.offen', { type: 'boolean' }, false)
+        .datenpunkt('zigbee.0.melder.occupancy', { type: 'boolean' }, false)
+        .datenpunkt('zigbee.0.tuer.opened', { type: 'boolean', role: 'sensor.door' }, false)
         .raum('wohnzimmer', { de: 'Wohnzimmer', en: 'Living room' }, [])
         .etage('eg', { name: 'Erdgeschoss', kurz: 'EG', position: 0, raeume: ['enum.rooms.wohnzimmer'] })
         .karte('wohnzimmerlampe', {
@@ -81,6 +84,7 @@ async function main(): Promise<void> {
     let heimadressen: string[] = [];
     let bereit!: () => void;
     const laeuft = new Promise<void>(r => (bereit = r));
+    let alarmlage = { aktiv: false, seit: 0 };
     const server: Server = await starteServer({
         adapterId,
         identitaet,
@@ -98,6 +102,21 @@ async function main(): Promise<void> {
         textLaenge: 1000,
         hinweisFristMs: 60_000,
         namespace: NAMESPACE,
+        alarm: {
+            melder: [
+                { ort: 'Wohnzimmer', id: 'zigbee.0.melder.occupancy' },
+                { ort: 'Eingangstür', id: 'zigbee.0.tuer.opened' },
+            ],
+            profile: ['familie'],
+            ablage: {
+                lies: () => Promise.resolve(alarmlage),
+                schreibe: (aktiv, seit) => {
+                    alarmlage = { aktiv, seit };
+                    return Promise.resolve();
+                },
+                schreibeVerlauf: () => Promise.resolve(),
+            },
+        },
         // Etwa GEGENPROBE_VERSIONEN=3 für einen Adapter vor Protokoll 4
         versionen: process.env.GEGENPROBE_VERSIONEN?.split(',').map(Number),
         ...(vermittler && {
@@ -224,6 +243,31 @@ async function main(): Promise<void> {
         hinweis: b => {
             const state = ablage.skript(b.app, 'hinweis.senden', b.val);
             server.geaendert(`${NAMESPACE}.apps.${b.app}.hinweis.senden`, state);
+            return {};
+        },
+        // Wie ein Skript, das alarm.aktiv schreibt; ohne an nur lesen
+        alarm: b => {
+            if (typeof b.an === 'boolean') {
+                const state = {
+                    val: b.an,
+                    ack: false,
+                    ts: Date.now(),
+                    lc: Date.now(),
+                    from: 'system.adapter.javascript.0',
+                };
+                server.geaendert(`${NAMESPACE}.alarm.aktiv`, state);
+            }
+            return alarmlage;
+        },
+        // Wie der Reiter „Grundriss“; ohne datei gelöscht
+        grundriss: b => {
+            const plan = b.datei === undefined ? undefined : planAusDatei(b.datei);
+            if (Array.isArray(plan)) {
+                return { fehler: plan };
+            }
+            server.dienst.grundrissGeaendert(
+                plan && { plan, raeume: {}, stellen: {}, profile: ['familie'], drehung: 0 },
+            );
             return {};
         },
         appwerte: b => ({ werte: ablage.werte_.get(b.app) ?? null, geschrieben: ablage.geschrieben }),

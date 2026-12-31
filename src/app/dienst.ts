@@ -10,6 +10,8 @@ import { neueAppId, neuerZugang, passtZuHash, sha256 } from '../basis/kodierung'
 import { Nachrichtenpruefer } from '../basis/schema';
 import { Eimer } from '../basis/schutz';
 import { Bildholer } from './bilder';
+import { GRUNDRISS_SEIT, type Grundriss, planFuer, platz } from './grundriss';
+import { ALARM_SEIT, Alarm, type Alarmablage, type Alarmeinstellung, type Alarmstand, liesMelder } from './alarm';
 import type { Fernsehkopplung, Hallo, Koppeln, Kopplung, Kopplungsanfrage } from './anmeldetypen';
 import { DARSTELLUNG_SEIT, type Darstellung, alsDarstellung } from './darstellung';
 import type { Handyeimer } from './handydaten';
@@ -66,6 +68,10 @@ export interface DienstOptionen {
     neuberechnungMs?: number;
     // Vermittler und Geheimnis, wenn eine Adresse eingetragen ist
     fernzugang?: () => Fernzugang | undefined;
+    // Ohne: kein Alarm
+    alarm?: Alarmeinstellung & { ablage: Alarmablage };
+    // Ohne: keiner hochgeladen
+    grundriss?: Grundriss;
 }
 
 export interface Fernzugang {
@@ -110,6 +116,10 @@ interface Angemeldet {
     fern?: Ferndaten;
     wetter?: Wetter;
     darstellung?: Darstellung;
+    // Ob die App vom Alarm erfährt; erst nach willkommen gesetzt
+    alarm: boolean;
+    // Der Grundriss, den sie zuletzt bekam; undefined: keinen
+    plan?: object;
     // Was die App zuletzt als Freigabe bekommen hat; handy.handydaten kann schon enger sein (appGeaendert)
     handydaten: Handydaten;
 }
@@ -134,6 +144,8 @@ export class Dienst implements Anmeldeziel<Hallo> {
     private beendet = false;
     private wetter?: Wetter;
     private wetterfrist?: NodeJS.Timeout;
+    private readonly alarm?: Alarm;
+    private grundriss?: Grundriss;
 
     public constructor(private readonly o: DienstOptionen) {
         this.abostelle = new Abostelle(o.zustaende);
@@ -146,6 +158,8 @@ export class Dienst implements Anmeldeziel<Hallo> {
             fristMs: o.hinweisFristMs,
             verbindung: appId => this.sitzungen.get(appId)?.sitzung.verbindung,
         });
+        this.alarm = o.alarm && this.neuerAlarm(o.alarm);
+        this.grundriss = o.grundriss;
         o.katalog.beiAenderung(() => this.vormerken());
         o.katalog.beiApp((appId, objekt) => this.appGeaendert(appId, objekt));
     }
@@ -170,6 +184,12 @@ export class Dienst implements Anmeldeziel<Hallo> {
         this.vormerken();
     }
 
+    // Neu hochgeladen, anders zugeordnet oder gelöscht
+    public grundrissGeaendert(g: Grundriss | undefined): void {
+        this.grundriss = g;
+        this.vormerken();
+    }
+
     // Die Vorschläge der letzten 15 Minuten, der neueste zuerst
     public mittelpunktvorschlaege(jetzt = Date.now()): Mittelpunktvorschlag[] {
         for (const [appId, v] of this.vorschlaege) {
@@ -190,6 +210,14 @@ export class Dienst implements Anmeldeziel<Hallo> {
         if (id === WETTERQUELLE) {
             this.nimmWetter(state);
         }
+        // Was der Adapter selbst schrieb, kommt verspätet zurück und löste den Alarm nach der Entwarnung wieder aus
+        if (state && this.alarm && state.from !== `system.adapter.${this.o.namespace}`) {
+            if (id === `${this.o.namespace}.alarm.seit`) {
+                this.alarm.merkeSeit(state.val);
+            } else if (id === `${this.o.namespace}.alarm.aktiv`) {
+                this.alarm.setze(state.val === true, state.from.replace(/^system\.adapter\./, ''));
+            }
+        }
         // ack=true schreibt der Adapter selbst, wenn ein Hinweis angezeigt wurde
         const hinweisFuer = state && !state.ack ? appIdAus(this.o.namespace, id, 'hinweis.senden') : undefined;
         if (state && hinweisFuer) {
@@ -207,6 +235,7 @@ export class Dienst implements Anmeldeziel<Hallo> {
         }
         await this.anwesenheit.starte(appIds);
         await this.hinweise.starte(appIds);
+        await this.alarm?.starte();
     }
 
     // Erst nach dem Abonnieren von hinweis.senden, sonst ginge ein Hinweis aus der Zeit dazwischen verloren.
@@ -396,6 +425,7 @@ export class Dienst implements Anmeldeziel<Hallo> {
                 zonenstand: m => handy.zonenstand(m),
                 standort: m => handy.standort(m),
                 vorschlag: m => handy.vorschlag(m),
+                entwarnung: m => this.nimmEntwarnung(appId, m.seit as number),
             },
             grenzen: this.o.grenzen,
         });
@@ -410,6 +440,7 @@ export class Dienst implements Anmeldeziel<Hallo> {
             fern,
             wetter,
             darstellung,
+            alarm: false,
             handydaten: daten.handydaten,
         });
         if (alt) {
@@ -449,6 +480,9 @@ export class Dienst implements Anmeldeziel<Hallo> {
             ...(wetter && { wetter }),
             ...(darstellung && { darstellung }),
         });
+        // Erst der Plan, damit die Alarmkarte ihn gleich hat
+        this.stelleGrundriss(appId, sitzung, daten.profil, true);
+        this.stelleAlarm(appId, sitzung, daten.profil);
         this.o.log.info(`App ${appId} verbunden über ${v.herkunft.weg} von ${v.herkunft.adresse}`);
         await this.o.ablage.schreibe(appId, { online: true, weg: v.herkunft.weg });
         if (daten.art !== 'fernseher') {
@@ -521,6 +555,10 @@ export class Dienst implements Anmeldeziel<Hallo> {
                 continue;
             }
             const daten = lage.daten;
+            const planNeu = this.stelleGrundriss(appId, sitzung, daten.profil);
+            if (planNeu || this.alarmFuer(daten.profil, angemeldet.version) !== angemeldet.alarm) {
+                this.stelleAlarm(appId, sitzung, daten.profil);
+            }
             const fern = this.fernFuer(appId, daten, angemeldet.version);
             if (sitzung.verbindung.herkunft.weg === 'fern' && !fern) {
                 this.o.log.info(`App ${appId}: Fernzugang ausgeschaltet, Verbindung über den Vermittler beendet`);
@@ -614,6 +652,78 @@ export class Dienst implements Anmeldeziel<Hallo> {
 
     private wetterFuer(version: number): Wetter | undefined {
         return version >= WETTER_SEIT ? this.wetter : undefined;
+    }
+
+    private neuerAlarm(o: Alarmeinstellung & { ablage: Alarmablage }): Alarm {
+        const profile = (Array.isArray(o.profile) ? o.profile : []).filter(p => typeof p === 'string');
+        return new Alarm({
+            melder: liesMelder(o.melder, this.o.log),
+            profile: new Set(profile),
+            ablage: o.ablage,
+            quelle: this.o.zustaende,
+            stelle: this.abostelle,
+            log: this.o.log,
+            melde: stand => {
+                for (const a of this.sitzungen.values()) {
+                    if (a.alarm) {
+                        this.sendeAlarm(a, stand);
+                    }
+                }
+            },
+        });
+    }
+
+    private alarmFuer(profil: string, version: number): boolean {
+        return version >= ALARM_SEIT && this.alarm?.darf(profil) === true;
+    }
+
+    // Jede App ab Protokoll 13 hört nach der Anmeldung, wie es steht, sonst bliebe eine Karte von vorher stehen
+    private stelleAlarm(appId: string, sitzung: Sitzung, profil: string): void {
+        const a = this.sitzungen.get(appId);
+        if (a?.sitzung === sitzung && a.version >= ALARM_SEIT) {
+            a.alarm = this.alarmFuer(profil, a.version);
+            this.sendeAlarm(a, a.alarm ? this.alarm?.stand : undefined);
+        }
+    }
+
+    private sendeAlarm(a: Angemeldet, stand: Alarmstand | undefined): void {
+        const v = a.sitzung.verbindung;
+        if (!stand) {
+            v.sende({ t: 'alarm' });
+            return;
+        }
+        const { verlauf, ...rest } = stand;
+        if (a.version < GRUNDRISS_SEIT) {
+            v.sende({ t: 'alarm', ...rest });
+            return;
+        }
+        const g = a.plan && this.grundriss;
+        const stellen = g ? rest.stellen.map(s => ({ ...s, ...platz(g, s.name, this.o.katalog) })) : rest.stellen;
+        v.sende({ t: 'alarm', seit: rest.seit, stellen, verlauf });
+    }
+
+    // true: Die App hat einen neuen bekommen oder keinen mehr
+    private stelleGrundriss(appId: string, sitzung: Sitzung, profil: string, immer = false): boolean {
+        const a = this.sitzungen.get(appId);
+        if (a?.sitzung !== sitzung || a.version < GRUNDRISS_SEIT) {
+            return false;
+        }
+        const plan = planFuer(this.grundriss, profil, this.o.katalog);
+        if (!immer && isDeepStrictEqual(plan, a.plan)) {
+            return false;
+        }
+        a.plan = plan;
+        sitzung.verbindung.sende({ t: 'grundriss', ...(plan && { plan }) });
+        return true;
+    }
+
+    private nimmEntwarnung(appId: string, seit: number): void {
+        const a = this.sitzungen.get(appId);
+        if (!a?.alarm) {
+            a?.sitzung.verbindung.sendeFehler('rechte');
+            return;
+        }
+        this.alarm?.entwarnung(seit, `App ${appId}`);
     }
 
     // Bleibt neues Wetter aus, verschwindet das alte nach seiner Frist

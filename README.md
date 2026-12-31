@@ -121,6 +121,18 @@ Test-ioBroker: siehe `dev/docker-compose.yml` im Hauptrepository.
 
 ## Changelog
 
+### 0.9.4
+
+Grundriss drehen: Im Reiter „Grundriss“ dreht ein Knopf den Plan um je 90°, für alle Apps und ohne die Zuordnung zu verlieren.
+
+### 0.9.3
+
+Grundriss: Neuer Reiter „Grundriss“ zum Hochladen eines Plans der Wohnung. Die App zeigt darin Temperatur, Feuchte, Licht und Anwesenheit je Raum und bei einem Alarm, wo gerade Bewegung ist. Der Plan bleibt auf diesem ioBroker und geht nur an Apps der gewählten Profile. Der Alarm merkt sich seinen Verlauf in `alarm.verlauf`. Protokoll 14, braucht Myzel Home 0.7.22; ältere Apps merken davon nichts.
+
+### 0.9.2
+
+Alarmkarte: Ein Skript löst mit `alarm.aktiv` den Alarm aus, die App zeigt, in welchem Raum gerade Bewegung ist und wo zuletzt welche war, bis jemand Entwarnung gibt. Neuer Reiter „Alarm“ mit den Meldern je Raum und den Profilen, die ihn sehen dürfen. Protokoll 13, braucht Myzel Home 0.7.21; ältere Apps merken davon nichts.
+
 ### 0.9.1
 
 Neues Symbol: ein Haus mit Funkzeichen, wie in der App.

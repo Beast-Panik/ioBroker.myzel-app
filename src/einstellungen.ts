@@ -18,6 +18,9 @@ const schema = {
         // Einzeln geprüft in app/konfiguration.ts: Eine unbrauchbare Karte soll nicht den ganzen Server aufhalten.
         karten: { type: 'array' },
         profile: { type: 'array' },
+        // Einzeln geprüft in app/alarm.ts
+        alarmmelder: { type: 'array' },
+        alarmprofile: { type: 'array' },
     },
 };
 

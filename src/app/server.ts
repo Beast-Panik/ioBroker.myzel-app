@@ -10,6 +10,8 @@ import { type Identitaet, fingerabdruck } from '../basis/zertifikat';
 import { Heimnetz } from '../basis/heimnetz';
 import { Dienst, appPruefer } from './dienst';
 import { type Fernablage, Fernverwaltung } from './fernzugang';
+import type { Alarmablage, Alarmeinstellung } from './alarm';
+import type { Grundriss } from './grundriss';
 import type { Katalog } from './katalog';
 import type { Appablage } from './objekte';
 import type { Zustandsquelle } from './werte';
@@ -32,6 +34,9 @@ export interface ServerOptionen {
     neuberechnungMs?: number;
     // Nur für Tests: ein Adapter, der weniger Protokollversionen spricht
     versionen?: number[];
+    // Ohne: kein Alarm
+    alarm?: Alarmeinstellung & { ablage: Alarmablage };
+    grundriss?: Grundriss;
     // Ohne: kein Fernzugang
     fernablage?: Fernablage;
     fernVerbunden?: (ja: boolean) => void;
@@ -84,6 +89,8 @@ export async function starteServer(o: ServerOptionen): Promise<Server> {
         grenzen: o.grenzen,
         neuberechnungMs: o.neuberechnungMs,
         fernzugang: () => fern?.zugang(),
+        alarm: o.alarm,
+        grundriss: o.grundriss,
     });
     await dienst.starte();
     const anmeldung = new Anmeldung({

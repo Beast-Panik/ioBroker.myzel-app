@@ -945,3 +945,67 @@ body.koppeln {
 .haken .leise {
     display: block;
 }
+
+/* Grundrissseite: Vorschau und Zuordnung */
+.plan svg {
+    display: block;
+    width: 100%;
+    max-width: 640px;
+    max-height: 60vh;
+    margin-top: 20px;
+}
+
+.drehen {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+    margin-top: 12px;
+}
+
+.drehen .erklaerung {
+    flex: 1 1 280px;
+    max-width: 480px;
+}
+
+.plan .planraum {
+    fill: var(--flaeche);
+}
+
+.plan .wand {
+    fill: var(--leise);
+}
+
+.plan .tuer {
+    fill: var(--rand);
+}
+
+.plan .fenster {
+    fill: var(--haupt);
+}
+
+.plan .planname {
+    fill: var(--text);
+    font-size: 0.36px;
+    font-weight: 600;
+    text-anchor: middle;
+}
+
+.zuordnung {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 12px;
+    margin-top: 10px;
+}
+
+.profilwahl {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 20px;
+}
+
+.profilzeile {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}

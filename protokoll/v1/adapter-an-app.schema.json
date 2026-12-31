@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://myzel.local/protokoll/app/v1/adapter-an-app.schema.json",
-  "title": "Nachrichten vom Adapter an die App, Protokoll Version 3 bis 12",
+  "title": "Nachrichten vom Adapter an die App, Protokoll Version 3 bis 14",
   "description": "Die App prüft streng und trennt bei Verstoß. Neue Felder kommen nur mit einer neuen Protokollversion.",
   "oneOf": [
     { "$ref": "#/$defs/willkommen" },
@@ -13,6 +13,8 @@
     { "$ref": "#/$defs/quittung" },
     { "$ref": "#/$defs/bild" },
     { "$ref": "#/$defs/hinweis" },
+    { "$ref": "#/$defs/alarm" },
+    { "$ref": "#/$defs/grundriss" },
     { "$ref": "#/$defs/fehler" }
   ],
   "$defs": {
@@ -497,6 +499,150 @@
         "n": { "$ref": "gemeinsam.schema.json#/$defs/nummer" },
         "daten": { "type": "string", "minLength": 4, "maxLength": 524288, "pattern": "^[A-Za-z0-9+/]+={0,2}$" }
       }
+    },
+    "alarm": {
+      "description": "Nur ab Protokollversion 13: der laufende Alarm mit allen Stellen, an denen Melder sind; ohne seit und stellen läuft keiner. Nach jeder Anmeldung und bei jeder Änderung",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["t"],
+      "dependentRequired": { "seit": ["stellen"], "stellen": ["seit"], "verlauf": ["seit"] },
+      "properties": {
+        "t": { "const": "alarm" },
+        "seit": { "$ref": "gemeinsam.schema.json#/$defs/zeit" },
+        "stellen": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "art", "jetzt"],
+            "properties": {
+              "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+              "art": { "enum": ["bewegung", "offen"] },
+              "jetzt": { "description": "Bewegung oder offen in diesem Moment", "type": "boolean" },
+              "zeit": {
+                "description": "Mit jetzt seit wann, sonst bis wann zuletzt; fehlt, wenn der Melder noch nichts gemeldet hat",
+                "$ref": "gemeinsam.schema.json#/$defs/zeitstempel"
+              },
+              "raum": {
+                "description": "Ab Version 14: Raum im Grundriss, wenn die App ihn sieht",
+                "$ref": "gemeinsam.schema.json#/$defs/kennung"
+              },
+              "tuer": {
+                "description": "Ab Version 14: statt raum eine Tür im Grundriss",
+                "$ref": "gemeinsam.schema.json#/$defs/kennung"
+              }
+            }
+          }
+        },
+        "verlauf": {
+          "description": "Nur ab Version 14: was seit Beginn der Reihe nach gemeldet hat, das Neueste zuletzt. Meldet dieselbe Stelle mehrmals ohne eine andere dazwischen, ist es ein Eintrag. Werden es zu viele, fehlen die nach dem ersten",
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["nr", "name", "art", "von"],
+            "properties": {
+              "nr": { "description": "Fortlaufend ab 1", "type": "integer", "minimum": 1, "maximum": 2147483647 },
+              "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+              "art": { "enum": ["bewegung", "offen"] },
+              "von": { "$ref": "gemeinsam.schema.json#/$defs/zeitstempel" },
+              "bis": {
+                "description": "Fehlt, solange es andauert",
+                "$ref": "gemeinsam.schema.json#/$defs/zeitstempel"
+              }
+            }
+          }
+        }
+      }
+    },
+    "grundriss": {
+      "description": "Nur ab Protokollversion 14: der Grundriss für die Übersicht und die Alarmkarte; ohne plan gibt es für die App keinen. Nach jeder Anmeldung vor alarm und bei jeder Änderung",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["t"],
+      "properties": { "t": { "const": "grundriss" }, "plan": { "$ref": "#/$defs/grundrissplan" } }
+    },
+    "grundrissplan": {
+      "description": "Maße in Metern, Ursprung oben links, y nach unten",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["breite", "hoehe", "raeume", "aussen", "waende", "tueren", "fenster"],
+      "properties": {
+        "breite": { "type": "number", "minimum": 1, "maximum": 500 },
+        "hoehe": { "type": "number", "minimum": 1, "maximum": 500 },
+        "raeume": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 60,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "name", "umriss", "ort"],
+            "properties": {
+              "id": { "$ref": "gemeinsam.schema.json#/$defs/kennung" },
+              "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+              "raum": {
+                "description": "Raum in ioBroker, wie in rechte",
+                "$ref": "gemeinsam.schema.json#/$defs/objektId"
+              },
+              "umriss": { "type": "array", "minItems": 3, "maxItems": 60, "items": { "$ref": "#/$defs/planpunkt" } },
+              "ort": { "description": "Mitte der Beschriftung", "$ref": "#/$defs/planpunkt" }
+            }
+          }
+        },
+        "aussen": {
+          "description": "Außenkante der Wohnung",
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 200,
+          "items": { "$ref": "#/$defs/planpunkt" }
+        },
+        "waende": { "type": "array", "maxItems": 400, "items": { "$ref": "#/$defs/planrechteck" } },
+        "tueren": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "raeume", "oeffnung"],
+            "properties": {
+              "id": { "$ref": "gemeinsam.schema.json#/$defs/kennung" },
+              "raeume": {
+                "description": "Die beiden Räume, die sie verbindet; aussen steht für draußen",
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 2,
+                "items": { "$ref": "gemeinsam.schema.json#/$defs/kennung" }
+              },
+              "oeffnung": { "$ref": "#/$defs/planrechteck" },
+              "blatt": {
+                "description": "Offenes Türblatt, vom Scharnier aus",
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 2,
+                "items": { "$ref": "#/$defs/planpunkt" }
+              }
+            }
+          }
+        },
+        "fenster": { "type": "array", "maxItems": 200, "items": { "$ref": "#/$defs/planrechteck" } }
+      }
+    },
+    "planpunkt": {
+      "description": "x, y",
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": { "type": "number", "minimum": -10, "maximum": 510 }
+    },
+    "planrechteck": {
+      "description": "x, y, Breite, Höhe",
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 4,
+      "items": { "type": "number", "minimum": -10, "maximum": 510 }
     },
     "hinweis": {
       "type": "object",

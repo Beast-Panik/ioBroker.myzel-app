@@ -49,7 +49,10 @@ const schema = {
     textLaenge: { type: "integer", minimum: 100, maximum: 4e3 },
     // Einzeln geprüft in app/konfiguration.ts: Eine unbrauchbare Karte soll nicht den ganzen Server aufhalten.
     karten: { type: "array" },
-    profile: { type: "array" }
+    profile: { type: "array" },
+    // Einzeln geprüft in app/alarm.ts
+    alarmmelder: { type: "array" },
+    alarmprofile: { type: "array" }
   }
 };
 const pruefeEinstellungen = (0, import_schema.erstellePruefer)(schema, [import_gemeinsam_schema.default]);

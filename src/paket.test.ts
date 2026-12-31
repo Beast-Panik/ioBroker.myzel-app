@@ -40,6 +40,8 @@ describe('Paket', () => {
             'textLaenge',
             'karten',
             'profile',
+            'alarmmelder',
+            'alarmprofile',
         ]);
         expect(ioPaket.native.karten).to.deep.equal([]);
         expect(ioPaket.native.profile).to.deep.equal([]);
@@ -57,7 +59,7 @@ describe('Paket', () => {
         const sammle = (element: unknown): void => {
             if (element && typeof element === 'object') {
                 const e = element as Record<string, unknown>;
-                for (const feld of ['text', 'label', 'help', 'unit', 'validatorErrorText']) {
+                for (const feld of ['text', 'label', 'title', 'help', 'unit', 'validatorErrorText']) {
                     if (typeof e[feld] === 'string') {
                         schluessel.add(e[feld]);
                     }

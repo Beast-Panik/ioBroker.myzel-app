@@ -1,3 +1,5 @@
+import { BEISPIELPLAN } from '../test/beispielplan';
+import { type Plan, planAusDatei } from './app/grundriss';
 import Ajv2020 from 'ajv/dist/2020';
 import { expect } from 'chai';
 import adapterAnApp from '../protokoll/v1/adapter-an-app.schema.json';
@@ -43,6 +45,7 @@ const gueltigAnAdapter: Record<string, unknown>[] = [
     { t: 'zonenstand', aktiv: false, grund: 'aus', drin: [], zeit },
     { t: 'vorschlag', breite: 50.941303, laenge: 6.958304, genauigkeit: 12, zeit },
     { t: 'angezeigt', id: 'Ab3_-xY9' },
+    { t: 'entwarnung', seit: zeit },
     { t: 'anfrage', v: 12, art: 'fernseher', zusage: zugang, name: 'Fernseher', geraet },
     { t: 'aufdecken', n: 'b'.repeat(22) },
 ];
@@ -59,8 +62,9 @@ const ungueltigAnAdapter: [string, Record<string, unknown>][] = [
     ['Anfrage ohne Zusage', { t: 'anfrage', v: 12, art: 'fernseher', name: 'X', geraet }],
     ['Anfrage anderer Art', { t: 'anfrage', v: 12, art: 'handy', zusage: zugang, name: 'X', geraet }],
     ['Zufallszahl zu kurz', { t: 'aufdecken', n: 'b'.repeat(21) }],
+    ['Entwarnung ohne Zeit', { t: 'entwarnung' }],
     ['Bild ohne Karte', { t: 'bild', n: 3 }],
-    ['Version 13', { t: 'hallo', v: 13, app: 'abcdefgh', zugang, geraet }],
+    ['Version 15', { t: 'hallo', v: 15, app: 'abcdefgh', zugang, geraet }],
     ['Zone mit belegter ID letzte', { t: 'zone', id: 'letzte', drin: true, zeit }],
     ['Zone mit Großbuchstaben', { t: 'zone', id: 'Zuhause', drin: true, zeit }],
     ['Zone mit Ziffer vorn', { t: 'zone', id: '1a', drin: true, zeit }],
@@ -118,7 +122,17 @@ const rechte = (karten: unknown[]): Record<string, unknown> => ({
     handydaten,
 });
 
+const plan = planAusDatei(BEISPIELPLAN) as Plan;
+
 const gueltigAnApp: Record<string, unknown>[] = [
+    { t: 'grundriss' },
+    { t: 'grundriss', plan },
+    {
+        t: 'alarm',
+        seit: zeit,
+        stellen: [{ name: 'Flur', art: 'bewegung', jetzt: true, zeit, raum: 'flur' }],
+        verlauf: [{ nr: 1, name: 'Flur', art: 'bewegung', von: zeit }],
+    },
     {
         t: 'willkommen',
         v: 3,
@@ -170,8 +184,17 @@ const gueltigAnApp: Record<string, unknown>[] = [
         ],
     },
     { ...rechte([]), handydaten: { ...handydaten, zonen: false, standort: true }, zonen: [] },
-    { t: 'fehler', code: 'version', unterstuetzt: [3, 4, 5, 6, 7, 8, 9, 10, 11, 12] },
+    { t: 'fehler', code: 'version', unterstuetzt: [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14] },
     { t: 'werte', werte: { 'zigbee.0.lampe.state': { val: true, ack: true, ts: zeit }, 'x.0.leer': null } },
+    { t: 'alarm' },
+    {
+        t: 'alarm',
+        seit: zeit,
+        stellen: [
+            { name: 'Flur', art: 'bewegung', jetzt: true, zeit },
+            { name: 'Tür', art: 'offen', jetzt: false },
+        ],
+    },
     { t: 'bild', n: 3, daten: '/9j/4AA=' },
     { t: 'bild', n: 3 },
     rechte([karte('medien', { status: { id: 'e.0.s', typ: 'string', recht: 'lesen' }, vor: an, spulen: hell })]),
@@ -248,6 +271,13 @@ const ungueltigAnApp: [string, Record<string, unknown>][] = [
     ['geradeAn als Text', rechte([{ ...karte('schalter', { schalten: an }), geradeAn: 'nein' }])],
     ['Medien ohne Status', rechte([karte('medien', { vor: an })])],
     ['Titel bedienbar', rechte([karte('medien', { status: an, titel: an })])],
+    ['Verlauf ohne Alarm', { t: 'alarm', verlauf: [] }],
+    ['Verlauf ohne Nummer', { t: 'alarm', seit: zeit, stellen: [], verlauf: [{ name: 'X', art: 'offen', von: zeit }] }],
+    ['Grundriss ohne Räume', { t: 'grundriss', plan: { ...plan, raeume: [] } }],
+    ['Grundriss mit fremdem Feld', { t: 'grundriss', plan: { ...plan, adresse: 'X' } }],
+    ['Grundriss mit halbem Punkt', { t: 'grundriss', plan: { ...plan, aussen: [[0], [1, 0], [1, 1]] } }],
+    ['Alarm ohne Stellen', { t: 'alarm', seit: zeit }],
+    ['Alarm mit unbekannter Art', { t: 'alarm', seit: zeit, stellen: [{ name: 'X', art: 'rauch', jetzt: true }] }],
     ['Bild nicht base64', { t: 'bild', n: 3, daten: 'http://a' }],
     ['Messwert mit wert5', rechte([karte('messwert', { wert5: temp })])],
     ['Kartenkennung mit Großbuchstaben', rechte([{ ...karte('schalter', { schalten: an }), id: 'Lampe' }])],

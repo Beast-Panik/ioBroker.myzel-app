@@ -31,7 +31,10 @@
                     "type": "iframeSendTo",
                     "command": "kartenseite",
                     "xs": 12,
-                    "style": { "height": "calc(100vh - 220px)", "minHeight": "420px" }
+                    "style": {
+                        "height": "calc(100vh - 220px)",
+                        "minHeight": "420px"
+                    }
                 }
             }
         },
@@ -49,7 +52,10 @@
                     "type": "iframeSendTo",
                     "command": "raumseite",
                     "xs": 12,
-                    "style": { "height": "calc(100vh - 220px)", "minHeight": "420px" }
+                    "style": {
+                        "height": "calc(100vh - 220px)",
+                        "minHeight": "420px"
+                    }
                 }
             }
         },
@@ -67,7 +73,10 @@
                     "type": "iframeSendTo",
                     "command": "profilseite",
                     "xs": 12,
-                    "style": { "height": "calc(100vh - 220px)", "minHeight": "420px" }
+                    "style": {
+                        "height": "calc(100vh - 220px)",
+                        "minHeight": "420px"
+                    }
                 }
             }
         },
@@ -85,7 +94,10 @@
                     "type": "iframeSendTo",
                     "command": "fernseite",
                     "xs": 12,
-                    "style": { "height": "calc(100vh - 220px)", "minHeight": "420px" }
+                    "style": {
+                        "height": "calc(100vh - 220px)",
+                        "minHeight": "420px"
+                    }
                 }
             }
         },
@@ -103,7 +115,73 @@
                     "type": "iframeSendTo",
                     "command": "zonenseite",
                     "xs": 12,
-                    "style": { "height": "calc(100vh - 220px)", "minHeight": "420px" }
+                    "style": {
+                        "height": "calc(100vh - 220px)",
+                        "minHeight": "420px"
+                    }
+                }
+            }
+        },
+        "_reiterGrundriss": {
+            "type": "panel",
+            "label": "Floor plan",
+            "items": {
+                "_grundrissAus": {
+                    "type": "staticText",
+                    "text": "Floor plan page offline",
+                    "hidden": "_alive",
+                    "xs": 12
+                },
+                "_grundrissseite": {
+                    "type": "iframeSendTo",
+                    "command": "grundrissseite",
+                    "xs": 12,
+                    "style": {
+                        "height": "calc(100vh - 220px)",
+                        "minHeight": "420px"
+                    }
+                }
+            }
+        },
+        "_reiterAlarm": {
+            "type": "panel",
+            "label": "Alarm",
+            "items": {
+                "_alarmText": {
+                    "type": "staticText",
+                    "text": "Alarm help",
+                    "xs": 12
+                },
+                "alarmprofile": {
+                    "type": "selectSendTo",
+                    "command": "alarmprofile",
+                    "multiple": true,
+                    "label": "Alarm profiles",
+                    "xs": 12,
+                    "md": 6
+                },
+                "alarmmelder": {
+                    "type": "table",
+                    "label": "Alarm sensors",
+                    "help": "Alarm sensors help",
+                    "xs": 12,
+                    "noDelete": false,
+                    "items": [
+                        {
+                            "type": "text",
+                            "attr": "ort",
+                            "title": "Shown as",
+                            "width": "35%",
+                            "default": ""
+                        },
+                        {
+                            "type": "objectId",
+                            "attr": "id",
+                            "title": "Sensor data point",
+                            "width": "65%",
+                            "default": ""
+                        }
+                    ]
                 }
             }
         },

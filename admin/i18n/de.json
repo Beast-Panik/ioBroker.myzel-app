@@ -21,5 +21,14 @@
     "Remote access page offline": "Die Seite für den Fernzugang braucht die laufende Instanz. Instanz starten, dann diese Seite neu laden.",
     "Settings": "Einstellungen",
     "Zones": "Zonen",
-    "Zones page offline": "Die Zonenseite braucht die laufende Instanz. Instanz starten, dann diese Seite neu laden."
+    "Zones page offline": "Die Zonenseite braucht die laufende Instanz. Instanz starten, dann diese Seite neu laden.",
+    "Floor plan": "Grundriss",
+    "Floor plan page offline": "Die Grundrissseite braucht die laufende Instanz. Instanz starten, dann diese Seite neu laden.",
+    "Alarm": "Alarm",
+    "Alarm help": "Ein Skript löst den Alarm aus, indem es alarm.aktiv auf wahr setzt. Die App zeigt dann diese Melder, bis jemand Entwarnung gibt; alarm.aktiv wird dabei wieder falsch.",
+    "Alarm profiles": "Profile, deren Apps den Alarm sehen und Entwarnung geben dürfen",
+    "Alarm sensors": "Melder",
+    "Shown as": "Raum oder Name in der App",
+    "Alarm sensors help": "Melder mit gleichem Namen zählen in der App als eine Stelle. Bewegungs- und Präsenzmelder, Tür- und Fensterkontakte.",
+    "Sensor data point": "Datenpunkt des Melders"
 }

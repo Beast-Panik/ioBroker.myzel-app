@@ -46,6 +46,8 @@ var import_kodierung = require("../basis/kodierung");
 var import_schema = require("../basis/schema");
 var import_schutz = require("../basis/schutz");
 var import_bilder = require("./bilder");
+var import_grundriss = require("./grundriss");
+var import_alarm = require("./alarm");
 var import_darstellung = require("./darstellung");
 var import_handydaten = require("./handydaten");
 var import_hinweise = require("./hinweise");
@@ -90,6 +92,8 @@ class Dienst {
         return (_a = this.sitzungen.get(appId)) == null ? void 0 : _a.sitzung.verbindung;
       }
     });
+    this.alarm = o.alarm && this.neuerAlarm(o.alarm);
+    this.grundriss = o.grundriss;
     o.katalog.beiAenderung(() => this.vormerken());
     o.katalog.beiApp((appId, objekt) => this.appGeaendert(appId, objekt));
   }
@@ -112,6 +116,8 @@ class Dienst {
   beendet = false;
   wetter;
   wetterfrist;
+  alarm;
+  grundriss;
   // Ausschalten im Admin gilt sofort, nicht erst mit der Neuberechnung nach rund 2 s: Danach schreibt der Adapter von
   // der Datenart nichts mehr, auch keinen Standort. Einschalten kommt mit der Neuberechnung und ihrer Prüfung.
   appGeaendert(appId, objekt) {
@@ -127,6 +133,11 @@ class Dienst {
   }
   // Adresse oder Geheimnis des Fernzugangs neu: Jede App bekommt den neuen Stand wie bei neuen Rechten.
   fernzugangGeaendert() {
+    this.vormerken();
+  }
+  // Neu hochgeladen, anders zugeordnet oder gelöscht
+  grundrissGeaendert(g) {
+    this.grundriss = g;
     this.vormerken();
   }
   // Die Vorschläge der letzten 15 Minuten, der neueste zuerst
@@ -147,6 +158,13 @@ class Dienst {
     if (id === import_wetter.WETTERQUELLE) {
       this.nimmWetter(state);
     }
+    if (state && this.alarm && state.from !== `system.adapter.${this.o.namespace}`) {
+      if (id === `${this.o.namespace}.alarm.seit`) {
+        this.alarm.merkeSeit(state.val);
+      } else if (id === `${this.o.namespace}.alarm.aktiv`) {
+        this.alarm.setze(state.val === true, state.from.replace(/^system\.adapter\./, ""));
+      }
+    }
     const hinweisFuer = state && !state.ack ? (0, import_objekte.appIdAus)(this.o.namespace, id, "hinweis.senden") : void 0;
     if (state && hinweisFuer) {
       this.hinweise.neu(hinweisFuer, state);
@@ -155,6 +173,7 @@ class Dienst {
   // Beim Start ist keine App verbunden, auch wenn der letzte Lauf das nicht mehr schreiben konnte. weg ist leer,
   // solange die App nicht verbunden ist; sonst zeigte der Gerätemanager den alten Weg.
   async starte() {
+    var _a;
     const appIds = await this.o.ablage.alle();
     for (const appId of appIds) {
       await this.o.ablage.schreibe(appId, { online: false, weg: "" });
@@ -162,6 +181,7 @@ class Dienst {
     }
     await this.anwesenheit.starte(appIds);
     await this.hinweise.starte(appIds);
+    await ((_a = this.alarm) == null ? void 0 : _a.starte());
   }
   // Erst nach dem Abonnieren von hinweis.senden, sonst ginge ein Hinweis aus der Zeit dazwischen verloren.
   async holeHinweiseNach() {
@@ -334,7 +354,8 @@ class Dienst {
         zone: (m) => handy.zone(m),
         zonenstand: (m) => handy.zonenstand(m),
         standort: (m) => handy.standort(m),
-        vorschlag: (m) => handy.vorschlag(m)
+        vorschlag: (m) => handy.vorschlag(m),
+        entwarnung: (m) => this.nimmEntwarnung(appId, m.seit)
       },
       grenzen: this.o.grenzen
     });
@@ -349,6 +370,7 @@ class Dienst {
       fern,
       wetter,
       darstellung,
+      alarm: false,
       handydaten: daten.handydaten
     });
     if (alt) {
@@ -385,6 +407,8 @@ class Dienst {
       ...wetter && { wetter },
       ...darstellung && { darstellung }
     });
+    this.stelleGrundriss(appId, sitzung, daten.profil, true);
+    this.stelleAlarm(appId, sitzung, daten.profil);
     this.o.log.info(`App ${appId} verbunden \xFCber ${v.herkunft.weg} von ${v.herkunft.adresse}`);
     await this.o.ablage.schreibe(appId, { online: true, weg: v.herkunft.weg });
     if (daten.art !== "fernseher") {
@@ -451,6 +475,10 @@ class Dienst {
         continue;
       }
       const daten = lage.daten;
+      const planNeu = this.stelleGrundriss(appId, sitzung, daten.profil);
+      if (planNeu || this.alarmFuer(daten.profil, angemeldet.version) !== angemeldet.alarm) {
+        this.stelleAlarm(appId, sitzung, daten.profil);
+      }
       const fern = this.fernFuer(appId, daten, angemeldet.version);
       if (sitzung.verbindung.herkunft.weg === "fern" && !fern) {
         this.o.log.info(`App ${appId}: Fernzugang ausgeschaltet, Verbindung \xFCber den Vermittler beendet`);
@@ -527,6 +555,75 @@ class Dienst {
   }
   wetterFuer(version) {
     return version >= import_wetter.WETTER_SEIT ? this.wetter : void 0;
+  }
+  neuerAlarm(o) {
+    const profile = (Array.isArray(o.profile) ? o.profile : []).filter((p) => typeof p === "string");
+    return new import_alarm.Alarm({
+      melder: (0, import_alarm.liesMelder)(o.melder, this.o.log),
+      profile: new Set(profile),
+      ablage: o.ablage,
+      quelle: this.o.zustaende,
+      stelle: this.abostelle,
+      log: this.o.log,
+      melde: (stand) => {
+        for (const a of this.sitzungen.values()) {
+          if (a.alarm) {
+            this.sendeAlarm(a, stand);
+          }
+        }
+      }
+    });
+  }
+  alarmFuer(profil, version) {
+    var _a;
+    return version >= import_alarm.ALARM_SEIT && ((_a = this.alarm) == null ? void 0 : _a.darf(profil)) === true;
+  }
+  // Jede App ab Protokoll 13 hört nach der Anmeldung, wie es steht, sonst bliebe eine Karte von vorher stehen
+  stelleAlarm(appId, sitzung, profil) {
+    var _a;
+    const a = this.sitzungen.get(appId);
+    if ((a == null ? void 0 : a.sitzung) === sitzung && a.version >= import_alarm.ALARM_SEIT) {
+      a.alarm = this.alarmFuer(profil, a.version);
+      this.sendeAlarm(a, a.alarm ? (_a = this.alarm) == null ? void 0 : _a.stand : void 0);
+    }
+  }
+  sendeAlarm(a, stand) {
+    const v = a.sitzung.verbindung;
+    if (!stand) {
+      v.sende({ t: "alarm" });
+      return;
+    }
+    const { verlauf, ...rest } = stand;
+    if (a.version < import_grundriss.GRUNDRISS_SEIT) {
+      v.sende({ t: "alarm", ...rest });
+      return;
+    }
+    const g = a.plan && this.grundriss;
+    const stellen = g ? rest.stellen.map((s) => ({ ...s, ...(0, import_grundriss.platz)(g, s.name, this.o.katalog) })) : rest.stellen;
+    v.sende({ t: "alarm", seit: rest.seit, stellen, verlauf });
+  }
+  // true: Die App hat einen neuen bekommen oder keinen mehr
+  stelleGrundriss(appId, sitzung, profil, immer = false) {
+    const a = this.sitzungen.get(appId);
+    if ((a == null ? void 0 : a.sitzung) !== sitzung || a.version < import_grundriss.GRUNDRISS_SEIT) {
+      return false;
+    }
+    const plan = (0, import_grundriss.planFuer)(this.grundriss, profil, this.o.katalog);
+    if (!immer && (0, import_node_util.isDeepStrictEqual)(plan, a.plan)) {
+      return false;
+    }
+    a.plan = plan;
+    sitzung.verbindung.sende({ t: "grundriss", ...plan && { plan } });
+    return true;
+  }
+  nimmEntwarnung(appId, seit) {
+    var _a;
+    const a = this.sitzungen.get(appId);
+    if (!(a == null ? void 0 : a.alarm)) {
+      a == null ? void 0 : a.sitzung.verbindung.sendeFehler("rechte");
+      return;
+    }
+    (_a = this.alarm) == null ? void 0 : _a.entwarnung(seit, `App ${appId}`);
   }
   // Bleibt neues Wetter aus, verschwindet das alte nach seiner Frist
   nimmWetter(state) {

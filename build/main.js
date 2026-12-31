@@ -26,11 +26,14 @@ var import_gemeinsam_schema = __toESM(require("../protokoll/v1/gemeinsam.schema.
 var import_geraete = require("./admin/geraete");
 var import_fernseite = require("./admin/fernseite");
 var import_fernsehseite = require("./admin/fernsehseite");
+var import_grundrissseite = require("./admin/grundrissseite");
 var import_kartenseite = require("./admin/kartenseite");
 var import_kopplungsseite = require("./admin/kopplungsseite");
 var import_profilseite = require("./admin/profilseite");
 var import_raumseite = require("./admin/raumseite");
 var import_zonenseite = require("./admin/zonenseite");
+var import_alarm = require("./app/alarm");
+var import_grundriss = require("./app/grundriss");
 var import_fernzugang = require("./app/fernzugang");
 var import_katalog = require("./app/katalog");
 var import_objekte = require("./app/objekte");
@@ -47,7 +50,15 @@ var import_heimnetz = require("./basis/heimnetz");
 const PRODUKT = "myzel-app";
 const IDENTITAET = "identitaet";
 const FERNZUGANG = "fernzugang";
+const GRUNDRISS = "grundriss";
 const pruefeAdapterId = (0, import_schema.erstellePruefer)({ $ref: `${import_gemeinsam_schema.default.$id}#/$defs/adapterId` }, [import_gemeinsam_schema.default]);
+function alsJson(roh) {
+  try {
+    return JSON.parse(String(roh));
+  } catch {
+    return void 0;
+  }
+}
 class MyzelApp extends utils.Adapter {
   server;
   katalog;
@@ -101,6 +112,21 @@ class MyzelApp extends utils.Adapter {
       [import_kartenseite.KARTENBEFEHLE, new import_kartenseite.Kartenseite(seite)],
       [import_profilseite.PROFILBEFEHLE, new import_profilseite.Profilseite(seite)],
       [import_raumseite.RAUMBEFEHLE, new import_raumseite.Raumseite(seite)],
+      [
+        import_grundrissseite.GRUNDRISSBEFEHLE,
+        new import_grundrissseite.Grundrissseite({
+          namespace: this.namespace,
+          katalog: () => this.katalog,
+          ablage: this.grundrissablage(),
+          // Mängel nennt schon der Start
+          stellen: () => [...new Set((0, import_alarm.liesMelder)(this.config.alarmmelder).map((m) => m.ort))],
+          geaendert: (g) => {
+            var _a;
+            return (_a = this.server) == null ? void 0 : _a.dienst.grundrissGeaendert(g);
+          },
+          log: this.log
+        })
+      ],
       [import_fernseite.FERNBEFEHLE, new import_fernseite.Fernseite({ namespace: this.namespace, betrieb: () => this.fernbetrieb() })],
       [
         import_zonenseite.ZONENBEFEHLE,
@@ -153,6 +179,11 @@ class MyzelApp extends utils.Adapter {
     for (const mangel of (0, import_rechte.kartenmaengel)(katalog)) {
       this.log.warn(mangel);
     }
+    const roh = await this.grundrissablage().lies();
+    const grundriss = roh === void 0 ? void 0 : (0, import_grundriss.alsGrundriss)(roh);
+    if (Array.isArray(grundriss)) {
+      this.log.warn(`Grundriss unbrauchbar, die Apps bekommen keinen: ${grundriss.join("; ")}`);
+    }
     const server = await (0, import_server.starteServer)({
       adapterId: identitaet.adapterId,
       namespace: this.namespace,
@@ -167,6 +198,8 @@ class MyzelApp extends utils.Adapter {
       nachlaufMs: this.config.nachlaufMin * 6e4,
       textLaenge: this.config.textLaenge,
       hinweisFristMs: this.config.hinweisFristMin * 6e4,
+      alarm: { melder: this.config.alarmmelder, profile: this.config.alarmprofile, ablage: this.alarmablage() },
+      grundriss: Array.isArray(grundriss) ? void 0 : grundriss,
       fernablage: { lies: () => this.liesFernzugang(), schreibe: (e) => this.schreibeFernzugang(e) },
       fernVerbunden: (ja) => void this.setStateAsync("info.fernzugang", ja, true)
     });
@@ -186,6 +219,11 @@ class MyzelApp extends utils.Adapter {
       ablage,
       adminOhneAnmeldung: () => this.adminOhneAnmeldung()
     };
+    await this.subscribeStatesAsync("alarm.*");
+    const alarm = await this.getStateAsync("alarm.aktiv");
+    if (alarm && !alarm.ack) {
+      server.geaendert(`${this.namespace}.alarm.aktiv`, alarm);
+    }
     await this.subscribeStatesAsync("apps.*.hinweis.senden");
     await server.dienst.holeHinweiseNach();
     await this.subscribeForeignStatesAsync(import_wetter.WETTERQUELLE);
@@ -204,8 +242,18 @@ class MyzelApp extends utils.Adapter {
   // Die Seiten in den Reitern Karten, Räume, Profile, Fernzugang und Zonen (admin/jsonConfig.json) und im Dialog zum
   // Koppeln
   async beantworte(obj) {
-    var _a;
-    const seite = (_a = this.seiten.find(([befehle]) => befehle.includes(obj == null ? void 0 : obj.command))) == null ? void 0 : _a[1];
+    var _a, _b, _c;
+    if ((obj == null ? void 0 : obj.command) === "alarmprofile" && obj.callback) {
+      const profile = (_b = (_a = this.katalog) == null ? void 0 : _a.alleProfile()) != null ? _b : [];
+      this.sendTo(
+        obj.from,
+        obj.command,
+        profile.map(([value, p]) => ({ value, label: p.name })),
+        obj.callback
+      );
+      return;
+    }
+    const seite = (_c = this.seiten.find(([befehle]) => befehle.includes(obj == null ? void 0 : obj.command))) == null ? void 0 : _c[1];
     if (!(obj == null ? void 0 : obj.callback) || !seite) {
       return;
     }
@@ -217,6 +265,47 @@ class MyzelApp extends utils.Adapter {
       antwort = { fehler: "gescheitert", einzelheiten: [fehler.message] };
     }
     this.sendTo(obj.from, obj.command, antwort != null ? antwort : null, obj.callback);
+  }
+  alarmablage() {
+    return {
+      lies: async () => {
+        var _a, _b, _c;
+        return {
+          aktiv: ((_a = await this.getStateAsync("alarm.aktiv")) == null ? void 0 : _a.val) === true,
+          seit: Number((_b = await this.getStateAsync("alarm.seit")) == null ? void 0 : _b.val) || 0,
+          verlauf: alsJson((_c = await this.getStateAsync("alarm.verlauf")) == null ? void 0 : _c.val)
+        };
+      },
+      schreibe: async (aktiv, seit) => {
+        if (aktiv) {
+          await this.setStateAsync("alarm.seit", seit, true);
+        }
+        await this.setStateAsync("alarm.aktiv", aktiv, true);
+      },
+      schreibeVerlauf: async (verlauf) => {
+        await this.setStateAsync("alarm.verlauf", JSON.stringify(verlauf), true);
+      }
+    };
+  }
+  // Eigenes Objekt wie identitaet: Eine alte Admin-Seite schriebe sonst beim Speichern den vorigen Plan zurück
+  grundrissablage() {
+    return {
+      lies: async () => {
+        var _a;
+        return (_a = await this.getObjectAsync(GRUNDRISS)) == null ? void 0 : _a.native;
+      },
+      schreibe: async (g) => {
+        if (g) {
+          await this.setObjectAsync(GRUNDRISS, {
+            type: "config",
+            common: { name: { de: "Grundriss f\xFCr die Apps", en: "Floor plan for the apps" } },
+            native: g
+          });
+        } else if (await this.getObjectAsync(GRUNDRISS)) {
+          await this.delObjectAsync(GRUNDRISS);
+        }
+      }
+    };
   }
   async liesUebersicht(ablage, katalog) {
     const apps = [];

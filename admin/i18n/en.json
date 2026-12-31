@@ -21,5 +21,14 @@
     "Remote access page offline": "The remote access page needs the running instance. Start the instance, then reload this page.",
     "Settings": "Settings",
     "Zones": "Zones",
-    "Zones page offline": "The zones page needs the running instance. Start the instance, then reload this page."
+    "Zones page offline": "The zones page needs the running instance. Start the instance, then reload this page.",
+    "Floor plan": "Floor plan",
+    "Floor plan page offline": "The floor plan page needs the running instance. Start the instance, then reload this page.",
+    "Alarm": "Alarm",
+    "Alarm help": "A script raises the alarm by setting alarm.aktiv to true. The app then shows these sensors until someone gives the all-clear, which sets alarm.aktiv back to false.",
+    "Alarm profiles": "Profiles whose apps see the alarm and may give the all-clear",
+    "Alarm sensors": "Sensors",
+    "Shown as": "Room or name in the app",
+    "Alarm sensors help": "Sensors with the same name count as one place in the app. Motion and presence sensors, door and window contacts.",
+    "Sensor data point": "Data point of the sensor"
 }
