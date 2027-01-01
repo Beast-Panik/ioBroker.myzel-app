@@ -42,12 +42,12 @@ class Scharf {
   nachricht(jetzt = Date.now()) {
     return this.an ? { an: true, ab: this.ab, noch: Math.max(0, this.ab - jetzt) } : { an: false };
   }
-  // Ein Skript stellt erst um, wenn niemand mehr da ist; dann gilt es gleich
-  setze(an, wer, ausApp = false) {
+  // Über alarm.scharf stellt ein Skript erst um, wenn niemand mehr da ist; dann gilt es gleich
+  setze(an, wer, mitGehzeit = false) {
     var _a;
     if (an !== this.an) {
       this.an = an;
-      this.ab = an ? Date.now() + (ausApp ? (_a = this.o.gehenMs) != null ? _a : GEHEN_MS : 0) : 0;
+      this.ab = an ? Date.now() + (mitGehzeit ? (_a = this.o.gehenMs) != null ? _a : GEHEN_MS : 0) : 0;
       this.o.log.info(`Alarm ${an ? "scharf" : "nicht mehr scharf"}, gestellt von ${wer}`);
       this.o.melde();
     }

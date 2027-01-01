@@ -121,6 +121,10 @@ Test-ioBroker: siehe `dev/docker-compose.yml` im Hauptrepository.
 
 ## Changelog
 
+### 0.9.7
+
+Neuer Datenpunkt `alarm.abwesend`: stellt auf Abwesend wie der Knopf in der App, mit einer Minute zum Gehen, etwa für Displays. `alarm.scharf` aus einem Skript gilt weiter sofort.
+
 ### 0.9.6
 
 Anwesend und Abwesend: Die App kann den Alarm scharf schalten. Neue Option im Reiter „Alarm“; der Stand liegt in `alarm.scharf` und `alarm.scharfAb`, ein Skript wertet ihn aus und darf ihn auch selbst setzen. Wer in der App umstellt, hat eine Minute zum Gehen. Protokoll 15, braucht Myzel Home 0.7.26; ältere Apps merken davon nichts.

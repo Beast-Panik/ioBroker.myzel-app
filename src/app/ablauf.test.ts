@@ -654,6 +654,11 @@ describe('Ablauf über TLS mit Kopplung und Anmeldung', function () {
             expect(await bisScharf(g)).to.deep.equal({ t: 'scharf', an: false });
             skript('scharf', true);
             expect((await bisScharf(g)).noch).to.equal(0);
+            // Ein Display stellt über alarm.abwesend, mit Zeit zum Gehen
+            skript('abwesend', false, 'system.adapter.myzel-displays.0');
+            expect(await bisScharf(g)).to.deep.equal({ t: 'scharf', an: false });
+            skript('abwesend', true, 'system.adapter.myzel-displays.0');
+            expect((await bisScharf(g)).noch).to.be.within(55_000, 60_000);
             gast.g.sende({ t: 'scharf', an: false });
             expect((await gast.g.naechste()).code).to.equal('rechte');
             await bis(() => scharf.an);

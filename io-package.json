@@ -1,8 +1,12 @@
 {
     "common": {
         "name": "myzel-app",
-        "version": "0.9.6",
+        "version": "0.9.7",
         "news": {
+            "0.9.7": {
+                "en": "New state alarm.abwesend: switches to away like the button in the app, with one minute to leave, for example for wall displays. alarm.scharf set by a script still counts at once.",
+                "de": "Neuer Datenpunkt alarm.abwesend: stellt auf Abwesend wie der Knopf in der App, mit einer Minute zum Gehen, etwa für Displays. alarm.scharf aus einem Skript gilt weiter sofort."
+            },
             "0.9.6": {
                 "en": "Home and away: the app can arm the alarm. New option in the tab \"Alarm\"; the state is in alarm.scharf and alarm.scharfAb, a script evaluates it and may set it as well. Whoever switches in the app has one minute to leave. Protocol 15, needs Myzel Home 0.7.26; older apps notice nothing.",
                 "de": "Anwesend und Abwesend: Die App kann den Alarm scharf schalten. Neue Option im Reiter „Alarm“; der Stand liegt in alarm.scharf und alarm.scharfAb, ein Skript wertet ihn aus und darf ihn auch selbst setzen. Wer in der App umstellt, hat eine Minute zum Gehen. Protokoll 15, braucht Myzel Home 0.7.26; ältere Apps merken davon nichts."
@@ -344,6 +348,22 @@
                 "name": {
                     "en": "Alarm armed (away); a script may set it as well",
                     "de": "Alarm scharf (Abwesend); auch ein Skript darf es setzen"
+                },
+                "type": "boolean",
+                "read": true,
+                "write": true,
+                "def": false
+            },
+            "native": {}
+        },
+        {
+            "_id": "alarm.abwesend",
+            "type": "state",
+            "common": {
+                "role": "switch",
+                "name": {
+                    "en": "Away, with one minute to leave, like the button in the app",
+                    "de": "Abwesend, mit einer Minute zum Gehen, wie der Knopf in der App"
                 },
                 "type": "boolean",
                 "read": true,

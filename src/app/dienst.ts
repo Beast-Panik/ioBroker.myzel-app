@@ -219,8 +219,9 @@ export class Dienst implements Anmeldeziel<Hallo> {
                 this.alarm.merkeSeit(state.val);
             } else if (id === `${this.o.namespace}.alarm.aktiv`) {
                 this.alarm.setze(state.val === true, state.from.replace(/^system\.adapter\./, ''));
-            } else if (id === `${this.o.namespace}.alarm.scharf`) {
-                this.scharf?.setze(state.val === true, state.from.replace(/^system\.adapter\./, ''));
+            } else if (id === `${this.o.namespace}.alarm.scharf` || id === `${this.o.namespace}.alarm.abwesend`) {
+                const mitGehzeit = id.endsWith('.abwesend');
+                this.scharf?.setze(state.val === true, state.from.replace(/^system\.adapter\./, ''), mitGehzeit);
             }
         }
         // ack=true schreibt der Adapter selbst, wenn ein Hinweis angezeigt wurde

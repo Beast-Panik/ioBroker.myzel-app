@@ -207,7 +207,7 @@ class MyzelApp extends utils.Adapter {
         };
         await this.subscribeStatesAsync('alarm.*');
         // Zwischen dem Lesen beim Start und dem Abonnieren kann ein Skript geschrieben haben
-        for (const id of ['alarm.aktiv', 'alarm.scharf']) {
+        for (const id of ['alarm.aktiv', 'alarm.scharf', 'alarm.abwesend']) {
             const state = await this.getStateAsync(id);
             if (state && !state.ack) {
                 server.geaendert(`${this.namespace}.${id}`, state);
@@ -285,6 +285,7 @@ class MyzelApp extends utils.Adapter {
             schreibe: async (an, ab) => {
                 await this.setStateAsync('alarm.scharfAb', ab, true);
                 await this.setStateAsync('alarm.scharf', an, true);
+                await this.setStateAsync('alarm.abwesend', an, true);
             },
         };
     }

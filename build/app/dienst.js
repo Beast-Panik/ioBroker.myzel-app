@@ -168,8 +168,9 @@ class Dienst {
         this.alarm.merkeSeit(state.val);
       } else if (id === `${this.o.namespace}.alarm.aktiv`) {
         this.alarm.setze(state.val === true, state.from.replace(/^system\.adapter\./, ""));
-      } else if (id === `${this.o.namespace}.alarm.scharf`) {
-        (_a = this.scharf) == null ? void 0 : _a.setze(state.val === true, state.from.replace(/^system\.adapter\./, ""));
+      } else if (id === `${this.o.namespace}.alarm.scharf` || id === `${this.o.namespace}.alarm.abwesend`) {
+        const mitGehzeit = id.endsWith(".abwesend");
+        (_a = this.scharf) == null ? void 0 : _a.setze(state.val === true, state.from.replace(/^system\.adapter\./, ""), mitGehzeit);
       }
     }
     const hinweisFuer = state && !state.ack ? (0, import_objekte.appIdAus)(this.o.namespace, id, "hinweis.senden") : void 0;

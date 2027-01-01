@@ -1,12 +1,13 @@
 import type { Protokoll } from '../basis/grenzen';
 
 // Anwesend oder Abwesend: ob der Alarm scharf ist. Ein Tipp in der App oder ein Skript stellt es (alarm.scharf), ein Skript
-// wertet es aus und löst den Alarm aus.
+// wertet es aus und löst den Alarm aus. alarm.abwesend stellt dasselbe wie ein Tipp in der App, also mit Zeit zum Gehen,
+// etwa für Displays.
 
 // Ab dieser Protokollversion bekommt die App den Stand
 export const SCHARF_SEIT = 15;
 
-// So lange Zeit zum Gehen hat, wer in der App auf „Abwesend“ stellt
+// So lange Zeit zum Gehen hat, wer in der App oder über alarm.abwesend auf „Abwesend“ stellt
 export const GEHEN_MS = 60_000;
 
 export interface Scharfablage {
@@ -37,11 +38,11 @@ export class Scharf {
         return this.an ? { an: true, ab: this.ab, noch: Math.max(0, this.ab - jetzt) } : { an: false };
     }
 
-    // Ein Skript stellt erst um, wenn niemand mehr da ist; dann gilt es gleich
-    public setze(an: boolean, wer: string, ausApp = false): void {
+    // Über alarm.scharf stellt ein Skript erst um, wenn niemand mehr da ist; dann gilt es gleich
+    public setze(an: boolean, wer: string, mitGehzeit = false): void {
         if (an !== this.an) {
             this.an = an;
-            this.ab = an ? Date.now() + (ausApp ? (this.o.gehenMs ?? GEHEN_MS) : 0) : 0;
+            this.ab = an ? Date.now() + (mitGehzeit ? (this.o.gehenMs ?? GEHEN_MS) : 0) : 0;
             this.o.log.info(`Alarm ${an ? 'scharf' : 'nicht mehr scharf'}, gestellt von ${wer}`);
             this.o.melde();
         }
